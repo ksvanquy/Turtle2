@@ -21,6 +21,10 @@ $mappings = @(
     @{
         Source = Join-Path $repoRoot 'Indicators\Turtle'
         Destination = Join-Path $Mql5Path 'Indicators\Turtle'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Tests'
+        Destination = Join-Path $Mql5Path 'Scripts\Turtle2Tests'
     }
 )
 

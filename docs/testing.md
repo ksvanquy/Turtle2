@@ -1,8 +1,14 @@
 # Kiểm thử Indicator
 
+## Chuẩn bị
+
+Chạy `Scripts\Sync-MT5.ps1` để chép tests mới nhất vào
+`MQL5\Scripts\Turtle2Tests`. Luôn compile và chạy scripts từ thư mục này trong
+MetaEditor/MT5; không chạy bản sao tests cũ ở thư mục khác.
+
 ## Unit tests
 
-Chạy từng script trong `Tests\Unit` từ MetaEditor:
+Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Unit`:
 
 - `TestTurtleN.mq5`
 - `TestDonchian.mq5`
@@ -17,7 +23,7 @@ Chạy từng script trong `Tests\Unit` từ MetaEditor:
 
 ## Scenario tests
 
-Chạy từng script trong `Tests\Scenarios`:
+Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Scenarios`:
 
 - `TestOHLCReplay.mq5`
 

@@ -27,8 +27,10 @@ Chạy lệnh sau trong PowerShell từ thư mục repo để tự đồng bộ 
 ```
 
 Giữ cửa sổ PowerShell này mở khi phát triển; nhấn `Ctrl+C` để dừng. Script đồng
-bộ `Include\Turtle` và `Indicators\Turtle` vào thư mục MQL5 đã cài đặt. Có thể
-chỉ đồng bộ một lần bằng cách bỏ `-Watch`, hoặc chỉ định thư mục khác bằng
+bộ `Include\Turtle`, `Indicators\Turtle` và `Tests` vào thư mục MQL5 đã cài đặt.
+Test được đặt trong `MQL5\Scripts\Turtle2Tests`; hãy compile và chạy script từ
+thư mục này để dùng đúng bản mới nhất trong repo. Có thể chỉ đồng bộ một lần
+bằng cách bỏ `-Watch`, hoặc chỉ định thư mục khác bằng
 `-Mql5Path 'C:\duong-dan\MQL5'`. Sau khi sửa code, compile Indicator trong
 MetaEditor rồi kéo lên chart. Luật gốc Turtle được thiết kế cho khung D1.
 
