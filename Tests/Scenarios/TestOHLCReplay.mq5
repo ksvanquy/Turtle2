@@ -27,10 +27,13 @@ void InitReplayData(int direction,
 }
 
 void CheckDirectionalRules(int direction, const string side,
-                           const int firstTest)
+                           const int firstTest,
+                           const int stopBeforeAddTest)
 {
    double o[], h[], l[], c[];
    InitReplayData(direction, o, h, l, c);
+   if(direction > 0)
+      l[0] = 80.0;
    TurtleParams params;
    InitParams(params, SYSTEM_2);
    TurtleBar bar;
@@ -83,14 +86,14 @@ void CheckDirectionalRules(int direction, const string side,
    ZeroMemory(state);
    state.dir = direction;
    state.units = 1;
+   state.reduced = true;
    state.n = 1.0;
    state.lastFill = 100.0;
    state.stop[0] = direction > 0 ? 85.0 : 115.0;
    o[55] = direction > 0 ? 95.0 : 105.0;
-   h[55] = direction > 0 ? 100.0 : 111.0;
    l[55] = direction > 0 ? 79.0 : 109.0;
    h[55] = direction > 0 ? 100.0 : 121.0;
-   c[55] = direction > 0 ? 81.5 : 120.5;
+   c[55] = direction > 0 ? 81.0 : 120.5;
    TurtleOHLCReplayStep(
       state, params, 55, 1.0, o, h, l, c, bar);
    Check("TC" + IntegerToString(firstTest + 2) + "_" + side +
@@ -104,6 +107,7 @@ void CheckDirectionalRules(int direction, const string side,
    ZeroMemory(state);
    state.dir = direction;
    state.units = 1;
+   state.reduced = true;
    state.n = 1.0;
    state.lastFill = 100.0;
    state.stop[0] = direction > 0 ? 85.0 : 115.0;
@@ -163,7 +167,7 @@ void CheckDirectionalRules(int direction, const string side,
    state.stop[0] = direction > 0 ? 98.0 : 102.0;
    o[55] = direction > 0 ? 100.0 : 100.0;
    h[55] = direction > 0 ? 100.6 : 101.6;
-   l[55] = direction > 0 ? 98.4 : 99.0;
+   l[55] = direction > 0 ? 98.4 : 99.4;
    c[55] = direction > 0 ? 98.6 : 101.4;
    TurtleOHLCReplayStep(
       state, params, 55, 1.0, o, h, l, c, bar);
@@ -174,6 +178,28 @@ void CheckDirectionalRules(int direction, const string side,
          bar.exitCount == 0 &&
          state.dir == direction &&
          state.units == 2);
+
+   ZeroMemory(state);
+   state.dir = direction;
+   state.units = 1;
+   state.n = 1.0;
+   state.lastFill = 100.0;
+   state.stop[0] = direction > 0 ? 98.0 : 102.0;
+   o[55] = 100.0;
+   h[55] = direction > 0 ? 100.6 : 102.2;
+   l[55] = direction > 0 ? 97.8 : 99.4;
+   c[55] = 100.0;
+   TurtleOHLCReplayStep(
+      state, params, 55, 1.0, o, h, l, c, bar);
+   Check("TC" + IntegerToString(stopBeforeAddTest) + "_" + side +
+         "_rule6_not_applied_when_stop_hit_before_add",
+         bar.addCount == 1 &&
+         bar.assumed &&
+         bar.exitCount == 2 &&
+         bar.exits[0].byStop &&
+         bar.exits[1].byStop &&
+         bar.exits[1].unitsLeft == 0 &&
+         state.dir == 0);
 
    ZeroMemory(state);
    o[55] = 100.0;
@@ -301,6 +327,7 @@ void OnStart()
    state.lastFill = 100.0;
    state.stop[0] = 85.0;
    state.stop[1] = 98.0;
+   l[0] = 80.0;
    h[55] = 100.0;
    l[55] = 84.0;
    o[55] = 100.0;
@@ -316,6 +343,7 @@ void OnStart()
          bar.exits[1].unitsLeft == 0 &&
          state.dir == 0);
 
+   l[0] = 90.0;
    ZeroMemory(state);
    h[55] = 101.0;
    l[55] = 89.0;
@@ -345,8 +373,8 @@ void OnStart()
          state.dir == 1 &&
          state.units == 2);
 
-   CheckDirectionalRules(1, "long", 280);
-   CheckDirectionalRules(-1, "short", 288);
+   CheckDirectionalRules(1, "long", 280, 296);
+   CheckDirectionalRules(-1, "short", 288, 297);
 
    PrintFormat("TestOHLCReplay: %d passed, %d failed",
                g_passed, g_failed);

@@ -234,6 +234,23 @@ void OnStart()
    Check("TC271_drawing_manager_removes_managed_label",
             TurtleDrawingRegistryCount() == labelIndex + 2);
 
+   TurtleDrawingRegistryUpsert(
+      "running_candle_event", (datetime)300, 10.0, true,
+      "RUNNING", clrGreen);
+   TurtleDrawingRegistryUpsert(
+      "other_candle_event", (datetime)400, 10.0, true,
+      "OTHER", clrGray);
+   bool runningLabelsRemoved =
+      TurtleDrawingManagerRemoveAtTime((datetime)300);
+   TurtleDrawingLabel remainingLabel;
+   bool foundRemainingLabel =
+      TurtleDrawingRegistryGet(labelIndex + 2, remainingLabel);
+   Check("TC305_drawing_manager_removes_labels_at_anchor_time",
+         runningLabelsRemoved &&
+         TurtleDrawingRegistryCount() == labelIndex + 3 &&
+         foundRemainingLabel &&
+         remainingLabel.key == "other_candle_event");
+
    PrintFormat("TestDrawingManager: %d passed, %d failed",
                g_passed, g_failed);
 }

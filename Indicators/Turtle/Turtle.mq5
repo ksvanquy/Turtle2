@@ -413,6 +413,8 @@ int OnCalculate(const int rates_total,
    }
 
    int last = rates_total - 1;
+   if(!TurtleDrawingManagerRemoveAtTime(time[last]))
+      Print("Turtle: unable to remove live-candle labels");
    State live = g_state;
    TurtleBar liveBar;
    TurtleIndicatorReplayOHLC(
@@ -456,6 +458,8 @@ int OnCalculate(const int rates_total,
             "STOP 2N " +
             DoubleToString(live.stop[live.units - 1], _Digits),
             TurtlePresentationDirColor(live.dir));
+      else
+         TurtleDrawingManagerRemove("LIVE_SL");
       TurtleDrawingManagerApplyPresentation(
          presentation);
    }

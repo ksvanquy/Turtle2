@@ -57,7 +57,9 @@ Replay D1 dùng các kênh và N đã đóng; nó không hủy nến khi OHLC kh
    vượt mức exit, áp dụng giả định bất lợi: xử lý tất cả Add hợp lệ đã chạm
    trước Exit.
 6. Sau Entry/Add, nếu cùng nến chạm Stop mới, Close ở phía ngoài Stop thì Stop
-   khớp; nếu Close không vượt Stop thì giữ vị thế và đánh dấu giả định.
+   khớp; nếu Close không vượt Stop thì giữ vị thế và đánh dấu giả định. Không
+   dùng giả định giữ vị thế này nếu Stop của vị thế trước Add đã bị chạm trong
+   cùng nến; khi đó vẫn xử lý Exit theo Rule 5.
 7. Khi đang flat mà nến phá cả hai biên Entry, không vào lệnh.
 
 Sau khi Open đã làm khớp một phần Stop, không Add thêm trong nến đó; các Unit

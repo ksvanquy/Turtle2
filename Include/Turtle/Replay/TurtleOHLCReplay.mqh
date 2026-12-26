@@ -219,7 +219,7 @@ void TurtleOHLCReplayResolveTouchedExits(
    State &s, const TurtleParams &p,
    double open, double high, double low, double close,
    double exHi, double exLo,
-   bool newlyFilled,
+   bool newlyFilled, bool stopTouchedBeforeAdd,
    bool &exitedThisBar,
    int &exitedDirection,
    TurtleBar &bar)
@@ -234,7 +234,7 @@ void TurtleOHLCReplayResolveTouchedExits(
          s.dir, low, high, channel);
       if(!stopHit && !channelHit) return;
 
-      if(stopHit && newlyFilled &&
+      if(stopHit && newlyFilled && !stopTouchedBeforeAdd &&
          !TurtleOHLCReplayCloseBeyondStop(s.dir, close, stop))
       {
          if(!channelHit)
@@ -283,6 +283,7 @@ void TurtleOHLCReplayProcessExistingPosition(
       !stoppedAtOpen &&
       TurtleOHLCReplayResolveNextAdd(
          s, open, high, low, addSignal);
+   bool stopTouchedBeforeAdd = stopHit;
    bool newlyFilled = false;
    if(addHit)
    {
@@ -294,7 +295,8 @@ void TurtleOHLCReplayProcessExistingPosition(
 
    TurtleOHLCReplayResolveTouchedExits(
       s, p, open, high, low, close, exHi, exLo,
-      newlyFilled, exitedThisBar, exitedDirection, bar);
+      newlyFilled, stopTouchedBeforeAdd,
+      exitedThisBar, exitedDirection, bar);
 }
 
 void TurtleOHLCReplayOpenPosition(State &s,

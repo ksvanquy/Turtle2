@@ -96,6 +96,24 @@ void TurtleDrawingManagerRemove(const string key)
       TURTLE_DRAWING_OBJECT_PREFIX, key);
 }
 
+bool TurtleDrawingManagerRemoveAtTime(datetime anchorTime)
+{
+   TurtleDrawingLabel labels[];
+   if(!TurtleDrawingRegistrySnapshot(labels))
+      return false;
+
+   bool complete = true;
+   for(int i = 0; i < ArraySize(labels); i++)
+   {
+      if(labels[i].anchorTime != anchorTime)
+         continue;
+      if(!MT5DrawingLifecycleRemove(
+            TURTLE_DRAWING_OBJECT_PREFIX, labels[i].key))
+         complete = false;
+   }
+   return complete;
+}
+
 void TurtleDrawingManagerClear()
 {
    MT5DrawingLifecycleClear(TURTLE_DRAWING_OBJECT_PREFIX);
