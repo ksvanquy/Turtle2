@@ -32,19 +32,32 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
   hiển thị nhãn.
 - `IndicatorBuffers.mqh`: cấu hình plot và map presentation data vào indicator
   buffers. Indicator buffers là một cơ chế hiển thị riêng.
-- `Include/MT5DrawingEngine/MT5DrawingEngine.mqh`: thư viện MQL5 generic,
-  độc lập với Turtle, Indicator Presentation và indicator buffers. Dùng native
-  Chart Objects; bản đầu hỗ trợ Text, Line, Rectangle và Arrow, cùng Registry,
-  Layout, Lifecycle.
-- `DrawingTypes.mqh`, `DrawingRegistry.mqh`, `DrawingManager.mqh`: adapter
-  Turtle. Chuyển label
-  presentation thành request generic, gắn tag cho Add labels và cấu hình prefix
-  riêng; không chứa implementation Chart Object.
-- Registry generic giữ key, request, trạng thái active/rendered và prune theo
-  thời gian. Layout generic đặt Text, đo kích thước và tránh va chạm; các object
-  hình học giữ tọa độ native. Lifecycle dùng cùng prefix để refresh, hide, prune
-  và xóa object đã quản lý.
-- ID nhãn sự kiện dùng timestamp cùng loại event và sequence, không dùng bar index.
+
+## MT5 Drawing Engine
+
+- Public entry point: `Include/MT5DrawingEngine/MT5DrawingEngine.mqh`.
+- Phiên bản hiện tại là `1.0.0`, khai báo trong `Core/DrawingConfig.mqh`.
+- Thư viện độc lập với Turtle, Indicator Presentation và indicator buffers; dùng
+  MQL5 native Chart Objects, hỗ trợ Text, Line, Rectangle và Arrow.
+- `Core/DrawingRegistry.mqh`: quản lý key, request, trạng thái active/rendered,
+  cập nhật và truy vấn các object đã đăng ký.
+- `Objects/DrawingObject.mqh`: nơi duy nhất trong engine tạo, cập nhật và xóa
+  native Chart Objects.
+- `Layout/DrawingLayout.mqh`: chuyển vị trí Text qua tọa độ chart, đo text và
+  tránh va chạm; Line, Rectangle và Arrow giữ tọa độ thời gian/giá native.
+- `Lifecycle/DrawingLifecycle.mqh`: điều phối refresh, hide, remove, prune và
+  clear theo registry cùng object prefix.
+
+## Turtle drawing adapter
+
+- `DrawingTypes.mqh`: dữ liệu nhãn Turtle và cấu hình prefix/font riêng.
+- `DrawingRegistry.mqh`: chuyển nhãn presentation thành request generic, gắn tag
+  cho Add labels và cung cấp snapshot nhãn cho adapter.
+- `DrawingManager.mqh`: áp dụng tùy chọn hiển thị Turtle rồi ủy quyền layout và
+  vòng đời object cho MT5 Drawing Engine.
+- Không còn `DrawingObject.mqh` hay `DrawingLayout.mqh` wrapper trong Turtle;
+  logic generic chỉ nằm trong thư viện dùng chung.
+- Event label ID dùng timestamp cùng loại event và sequence, không dùng bar index.
 
 ## Risk
 
@@ -65,9 +78,9 @@ Indicator -> Adapter + Risk
 ```
 
 Include public entry point bằng `<MT5DrawingEngine\MT5DrawingEngine.mqh>`.
-Engine giữ phiên bản trong `MT5_DRAWING_ENGINE_VERSION`; không phụ thuộc Turtle
-modules. `Scripts/Sync-MT5.ps1` đồng bộ package cùng indicator/includes vào
-thư mục MQL5 của terminal.
+`Scripts/Sync-MT5.ps1` đồng bộ package ở root `Include/MT5DrawingEngine` cùng
+indicator/includes vào thư mục MQL5; script cũng dọn các wrapper Turtle và thư mục
+version cũ đã được loại bỏ khỏi source.
 
 Indicator entry point chỉ nối tham số chart với adapter. Không có broker, order,
 execution-evidence hay M1-replay module.
