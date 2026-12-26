@@ -10,7 +10,9 @@ void OnStart()
    Print("- TestDonchian.mq5");
    Print("- TestUnitSizing.mq5");
    Print("- TestTurtleRules.mq5");
-   Print("- TestIndicatorRenderer.mq5");
+   Print("- TestIndicatorReplay.mq5");
+   Print("- TestIndicatorBuffers.mq5");
+   Print("- TestDrawingManager.mq5");
    Print("- TestTurtleState.mq5");
    Print("- TestVirtualTrade.mq5");
 

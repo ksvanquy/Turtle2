@@ -1,14 +1,10 @@
-#ifndef TURTLE_ADAPTER_INDICATOR_RENDERER_MQH
-#define TURTLE_ADAPTER_INDICATOR_RENDERER_MQH
+#ifndef TURTLE_ADAPTER_DRAWING_MANAGER_MQH
+#define TURTLE_ADAPTER_DRAWING_MANAGER_MQH
+
+#include <Turtle\Adapter\IndicatorPresentation.mqh>
 
 const string TURTLE_LABEL_PREFIX = "TRTL_LBL_";
 const string TURTLE_FONT_NAME = "Segoe UI Semibold";
-
-const color TURTLE_CLR_LONG = C'38,166,154';
-const color TURTLE_CLR_SHORT = C'239,83,80';
-const color TURTLE_CLR_ADD = C'0,188,212';
-const color TURTLE_CLR_EXIT = C'255,152,0';
-const color TURTLE_CLR_STOP = C'233,30,99';
 
 struct TurtleIndicatorLabel
 {
@@ -25,29 +21,23 @@ int g_turtleIndicatorLabelCount = 0;
 int g_turtleIndicatorCreatedLabels = 0;
 bool g_turtleIndicatorLabelsDirty = false;
 
-color TurtleIndicatorDirColor(int dir)
+void TurtleDrawingManagerApplyPresentation(
+   const TurtleIndicatorPresentation &data,
+   bool showLabels,
+   bool showAddLabels)
 {
-   return dir > 0 ? TURTLE_CLR_LONG : TURTLE_CLR_SHORT;
-}
-
-string TurtleIndicatorUnitCode(int units, bool isFailsafe)
-{
-   return (isFailsafe ? "FS55 " : "") + IntegerToString(units) + "U";
-}
-
-string TurtleIndicatorStopCode(int unitsLeft)
-{
-   return unitsLeft > 0
-          ? "STOP 2N →" + IntegerToString(unitsLeft) + "U"
-          : "STOP 2N";
-}
-
-void TurtleIndicatorAppendBarLabel(string &bucket, const string code)
-{
-   if(StringLen(bucket) == 0)
-      bucket = code;
-   else if(StringFind(bucket, code) < 0)
-      bucket += "·" + code;
+   if(!showLabels) return;
+   for(int i = 0; i < data.labelCount; i++)
+   {
+      if(data.labels[i].isAdd && !showAddLabels) continue;
+      TurtleIndicatorAddLabel(
+         data.labels[i].key,
+         data.labels[i].t,
+         data.labels[i].price,
+         data.labels[i].below,
+         data.labels[i].text,
+         data.labels[i].clr);
+   }
 }
 
 void TurtleIndicatorPutText(string key, datetime t, double price,
@@ -265,6 +255,26 @@ void TurtleIndicatorPruneLabels(datetime oldestTime)
    g_turtleIndicatorLabelCount = kept;
 }
 
+void TurtleDrawingManagerRemoveLabel(const string key)
+{
+   string name = TURTLE_LABEL_PREFIX + key;
+   ObjectDelete(0, name);
+
+   int kept = 0;
+   for(int i = 0; i < g_turtleIndicatorLabelCount; i++)
+   {
+      if(g_turtleIndicatorLabels[i].key == key) continue;
+      if(kept != i)
+         g_turtleIndicatorLabels[kept] = g_turtleIndicatorLabels[i];
+      kept++;
+   }
+   if(kept != g_turtleIndicatorLabelCount)
+   {
+      g_turtleIndicatorLabelCount = kept;
+      g_turtleIndicatorLabelsDirty = true;
+   }
+}
+
 void TurtleIndicatorLayoutLiveLabels(bool showLabels, int fontSize,
                                      int labelGapPx)
 {
@@ -348,65 +358,6 @@ void TurtleIndicatorClearLabels()
    g_turtleIndicatorLabelsDirty = false;
    ObjectsDeleteAll(0, TURTLE_LABEL_PREFIX);
    g_turtleIndicatorCreatedLabels = 0;
-}
-
-void TurtleIndicatorClearBuffersFrom(double &enHi[], double &enLo[],
-                                     double &exHi[], double &exLo[],
-                                     double &stopLine[], double &buy[],
-                                     double &sell[], double &addBuy[],
-                                     double &addSell[], double &exit[],
-                                     double &addBuy2[], double &addSell2[],
-                                     double &addBuy3[], double &addSell3[],
-                                     double &exit2[], double &exit3[],
-                                     double &exit4[],
-                                     double &n[], double &entryMid[],
-                                     int start, int total)
-{
-   for(int i = start; i < total; i++)
-   {
-      enHi[i] = enLo[i] = exHi[i] = exLo[i] =
-         stopLine[i] = EMPTY_VALUE;
-      buy[i] = sell[i] = addBuy[i] = addSell[i] =
-         EMPTY_VALUE;
-      addBuy2[i] = addSell2[i] = addBuy3[i] = addSell3[i] =
-         EMPTY_VALUE;
-      exit[i] = n[i] = EMPTY_VALUE;
-      exit2[i] = exit3[i] = exit4[i] = EMPTY_VALUE;
-      entryMid[i] = EMPTY_VALUE;
-   }
-}
-
-void TurtleIndicatorConfigurePlots()
-{
-   for(int p = 0; p < 20; p++)
-      PlotIndexSetDouble(p, PLOT_EMPTY_VALUE, EMPTY_VALUE);
-
-   PlotIndexSetInteger(5, PLOT_ARROW, 233);
-   PlotIndexSetInteger(5, PLOT_ARROW_SHIFT, 10);
-   PlotIndexSetInteger(6, PLOT_ARROW, 234);
-   PlotIndexSetInteger(6, PLOT_ARROW_SHIFT, -10);
-   PlotIndexSetInteger(7, PLOT_ARROW, 159);
-   PlotIndexSetInteger(7, PLOT_ARROW_SHIFT, 0);
-   PlotIndexSetInteger(8, PLOT_ARROW, 159);
-   PlotIndexSetInteger(8, PLOT_ARROW_SHIFT, 0);
-   PlotIndexSetInteger(9, PLOT_ARROW, 251);
-   PlotIndexSetInteger(9, PLOT_ARROW_SHIFT, 0);
-   PlotIndexSetInteger(12, PLOT_ARROW, 159);
-   PlotIndexSetInteger(12, PLOT_ARROW_SHIFT, 4);
-   PlotIndexSetInteger(13, PLOT_ARROW, 159);
-   PlotIndexSetInteger(13, PLOT_ARROW_SHIFT, -4);
-   PlotIndexSetInteger(14, PLOT_ARROW, 159);
-   PlotIndexSetInteger(14, PLOT_ARROW_SHIFT, 8);
-   PlotIndexSetInteger(15, PLOT_ARROW, 159);
-   PlotIndexSetInteger(15, PLOT_ARROW_SHIFT, -8);
-   PlotIndexSetInteger(16, PLOT_ARROW, 251);
-   PlotIndexSetInteger(16, PLOT_ARROW_SHIFT, 5);
-   PlotIndexSetInteger(17, PLOT_ARROW, 251);
-   PlotIndexSetInteger(17, PLOT_ARROW_SHIFT, 10);
-   PlotIndexSetInteger(18, PLOT_ARROW, 251);
-   PlotIndexSetInteger(18, PLOT_ARROW_SHIFT, 15);
-   PlotIndexSetInteger(19, PLOT_ARROW, 251);
-   PlotIndexSetInteger(19, PLOT_ARROW_SHIFT, 0);
 }
 
 #endif

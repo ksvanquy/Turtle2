@@ -92,7 +92,8 @@
 #property indicator_width20 3
 
 #include <Turtle\Risk\UnitSizing.mqh>
-#include <Turtle\Adapter\IndicatorRenderer.mqh>
+#include <Turtle\Adapter\IndicatorBuffers.mqh>
+#include <Turtle\Adapter\DrawingManager.mqh>
 #include <Turtle\Adapter\IndicatorReplay.mqh>
 
 input ENUM_TURTLE InpSystem = SYSTEM_1;
@@ -160,7 +161,7 @@ int OnInit()
    SetIndexBuffer(17, Exit3A);
    SetIndexBuffer(18, Exit4A);
    SetIndexBuffer(19, AmbiguousA);
-   TurtleIndicatorConfigurePlots();
+   TurtleIndicatorBuffersConfigurePlots();
 
    IndicatorSetString(
       INDICATOR_SHORTNAME,
@@ -203,6 +204,7 @@ int OnCalculate(const int rates_total,
       NBuf[0] = EMPTY_VALUE;
    }
 
+   TurtleIndicatorPresentation presentation;
    for(int i = 1; i < rates_total - 1; i++)
       NBuf[i] = TurtleN(
          i, i > N_PERIOD ? NBuf[i - 1] : 0.0,
@@ -211,41 +213,56 @@ int OnCalculate(const int rates_total,
    if(first)
    {
       for(int i = 1; i < g_replayStartIndex; i++)
+      {
          TurtleIndicatorReplayDisplayOnly(
             i, high, low, close, g_params,
+            NBuf, presentation);
+         TurtleIndicatorBuffersMap(
+            i, presentation,
             EnHi, EnLo, ExHi, ExLo, StopLine,
-            BuyA, SellA, AddBuyA, AddSellA,
-            ExitA, AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
+            BuyA, SellA, AddBuyA, AddSellA, ExitA,
+            AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
             Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
+      }
    }
 
    while(g_next < rates_total - 1)
    {
       TurtleIndicatorReplayOHLC(
-         g_state, g_params, g_next, rates_total,
+         g_state, g_params, g_next,
          time, open, high, low, close,
+         NBuf, g_barReason, InpPauseOnAmbiguousOHLC,
+         presentation);
+      TurtleIndicatorBuffersMap(
+         g_next, presentation,
          EnHi, EnLo, ExHi, ExLo, StopLine,
-         BuyA, SellA, AddBuyA, AddSellA,
-         ExitA, AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-         Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid,
-         g_barReason,
-         InpShowLabels, InpShowAddLabels, InpLabelLookback,
-         InpPauseOnAmbiguousOHLC);
+         BuyA, SellA, AddBuyA, AddSellA, ExitA,
+         AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
+         Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
+      bool inLookback =
+         InpLabelLookback <= 0 ||
+         g_next >= rates_total - InpLabelLookback;
+      if(inLookback)
+         TurtleDrawingManagerApplyPresentation(
+            presentation, InpShowLabels, InpShowAddLabels);
       g_next++;
    }
 
    int last = rates_total - 1;
    State live = g_state;
    TurtleIndicatorReplayOHLC(
-      live, g_params, last, rates_total,
+      live, g_params, last,
       time, open, high, low, close,
+      NBuf, g_barReason, InpPauseOnAmbiguousOHLC,
+      presentation);
+   TurtleIndicatorBuffersMap(
+      last, presentation,
       EnHi, EnLo, ExHi, ExLo, StopLine,
-      BuyA, SellA, AddBuyA, AddSellA,
-      ExitA, AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-      Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid,
-      g_barReason,
-      InpShowLabels, InpShowAddLabels, InpLabelLookback,
-      InpPauseOnAmbiguousOHLC);
+      BuyA, SellA, AddBuyA, AddSellA, ExitA,
+      AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
+      Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
+   TurtleDrawingManagerApplyPresentation(
+      presentation, InpShowLabels, InpShowAddLabels);
 
    if(InpLabelLookback > 0)
       TurtleIndicatorPruneLabels(
@@ -255,6 +272,7 @@ int OnCalculate(const int rates_total,
       TurtleIndicatorLayoutLabels(
          InpShowLabels, InpFontSize, InpLabelGapPx);
 
+   TurtlePresentationReset(presentation);
    if(InpShowLabels && !live.replayPaused)
    {
       string channelName =
@@ -262,27 +280,29 @@ int OnCalculate(const int rates_total,
       double channelPrice =
          live.dir < 0 ? ExHi[last] : ExLo[last];
       if(channelPrice != EMPTY_VALUE && channelPrice > 0)
-         TurtleIndicatorPutText(
-            "LIVE_CH", time[last], channelPrice,
+         TurtlePresentationAddLabel(
+            presentation, "LIVE_CH", time[last], channelPrice,
+            false,
             channelName + " " +
             DoubleToString(channelPrice, _Digits),
             live.dir != 0
-            ? TurtleIndicatorDirColor(live.dir)
-            : TURTLE_CLR_EXIT,
-            ANCHOR_LEFT, InpShowLabels, InpFontSize);
+            ? TurtlePresentationDirColor(live.dir)
+            : TURTLE_CLR_EXIT);
       if(live.dir != 0)
-         TurtleIndicatorPutText(
-            "LIVE_SL", time[last],
+         TurtlePresentationAddLabel(
+            presentation, "LIVE_SL", time[last],
             live.stop[live.units - 1],
+            false,
             "STOP 2N " +
             DoubleToString(live.stop[live.units - 1], _Digits),
-            TurtleIndicatorDirColor(live.dir),
-            ANCHOR_LEFT, InpShowLabels, InpFontSize);
+            TurtlePresentationDirColor(live.dir));
+      TurtleDrawingManagerApplyPresentation(
+         presentation, true, false);
    }
    else
    {
-      ObjectDelete(0, TURTLE_LABEL_PREFIX + "LIVE_CH");
-      ObjectDelete(0, TURTLE_LABEL_PREFIX + "LIVE_SL");
+      TurtleDrawingManagerRemoveLabel("LIVE_CH");
+      TurtleDrawingManagerRemoveLabel("LIVE_SL");
    }
    TurtleIndicatorLayoutLiveLabels(
       InpShowLabels, InpFontSize, InpLabelGapPx);

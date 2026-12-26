@@ -10,7 +10,9 @@ Chạy từng script trong `Tests\Unit` từ MetaEditor:
 - `TestTurtleRules.mq5`
 - `TestTurtleState.mq5`
 - `TestVirtualTrade.mq5`
-- `TestIndicatorRenderer.mq5`
+- `TestIndicatorReplay.mq5`
+- `TestIndicatorBuffers.mq5`
+- `TestDrawingManager.mq5`
 
 ## Scenario tests
 
@@ -25,6 +27,7 @@ Chạy từng script trong `Tests\Scenarios`:
 - Indicator được coi là visualization OHLC-only, không phải execution được xác nhận.
 - Scenario replay kiểm tra nhiều Add trong một nến, bỏ qua nến mơ hồ theo mặc
   định và tiếp tục tìm setup; chế độ pause vẫn được kiểm tra riêng.
-- Renderer giữ tất cả Add/Exit event trong các plot marker riêng, đặt text label
-  theo hướng trên/dưới và xóa label cũ ngoài lookback.
+- Indicator buffers map presentation data vào các plot marker riêng.
+- DrawingManager đặt text label theo hướng trên/dưới và xóa chart object cũ ngoài
+  lookback.
 - Nến OHLC mơ hồ phải có marker riêng trên chart dù ngoài lookback hoặc tắt text labels.

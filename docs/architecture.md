@@ -22,8 +22,15 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 
 ## Adapter
 
-- `IndicatorRenderer.mqh`: buffer, plot và nhãn chart.
-- `IndicatorReplay.mqh`: điều phối dữ liệu chart, gọi replay và map kết quả sang buffers.
+- `IndicatorReplay.mqh`: gọi replay và chuyển kết quả thành presentation data; không
+  gọi API chart hoặc thao tác buffer.
+- `IndicatorPresentation.mqh`: kiểu dữ liệu trung gian cho giá trị plot và ý định
+  hiển thị nhãn.
+- `IndicatorBuffers.mqh`: cấu hình plot và map presentation data vào indicator
+  buffers. Indicator buffers là một cơ chế hiển thị riêng.
+- `DrawingManager.mqh`: tạo, cập nhật, bố trí, prune và xóa toàn bộ chart objects.
+  Chart objects là cơ chế hiển thị riêng, không dùng indicator buffers để quản lý
+  vòng đời.
 
 ## Risk
 
@@ -34,7 +41,9 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 ```text
 Market -> Domain
 Replay -> Domain + Market
-Adapter -> Replay + Market + chart API
+IndicatorReplay -> Presentation Data
+Presentation Data -> IndicatorBuffers -> Indicator plots
+Presentation Data -> DrawingManager -> Chart Objects
 Indicator -> Adapter + Risk
 ```
 
