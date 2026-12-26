@@ -202,6 +202,9 @@ void TurtleIndicatorReplayBuildPresentation(
    {
       if(bar.exits[event].price <= 0) continue;
       string label = "";
+      string tooltip = "";
+      color labelColor =
+         TurtlePresentationDirColor(bar.exits[event].direction);
       if(bar.exits[event].byStop)
       {
          int matchingStops = 0;
@@ -220,24 +223,29 @@ void TurtleIndicatorReplayBuildPresentation(
          }
          if(!alreadyDisplayed)
          {
-            string stopLabel = matchingStops > 1
-                               ? "STOP 2N ×" +
-                                 IntegerToString(matchingStops)
-                               : TurtlePresentationStopCode(
-                                    bar.exits[event].unitsLeft);
-            TurtleIndicatorReplayAppendBarLabel(label, stopLabel);
+            tooltip = matchingStops > 1
+                      ? "STOP 2N ×" +
+                        IntegerToString(matchingStops)
+                      : TurtlePresentationStopCode(
+                           bar.exits[event].unitsLeft);
+            label = "×";
+            labelColor = clrRed;
          }
       }
       if(bar.exits[event].byChannel)
          TurtleIndicatorReplayAppendBarLabel(
             label, params.system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D");
+      if(bar.exits[event].byStop && bar.exits[event].byChannel)
+         TurtleIndicatorReplayAppendBarLabel(
+            tooltip,
+            params.system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D");
       if(StringLen(label) == 0) continue;
       TurtlePresentationAddLabel(
          presentation,
          TurtleIndicatorReplayEventKey(time[i], "EXIT", event),
          time[i], bar.exits[event].price,
          bar.exits[event].direction < 0, label,
-         TurtlePresentationDirColor(bar.exits[event].direction));
+         labelColor, false, tooltip);
    }
 
    for(int event = 0; event < bar.entryCount; event++)

@@ -13,13 +13,15 @@ bool TurtleDrawingRegistryUpsert(
    bool below,
    const string text,
    color clr,
-   bool isAdd = false)
+   bool isAdd = false,
+   const string tooltip = "")
 {
    MT5DrawingRequest request;
    MT5DrawingRequestInit(request, key, MT5_DRAWING_TEXT);
    request.time1 = anchorTime;
    request.price1 = anchorPrice;
    request.text = text;
+   request.tooltip = tooltip;
    request.clr = clr;
    request.fontName = TURTLE_DRAWING_FONT_NAME;
    request.tag = isAdd ? TURTLE_DRAWING_TAG_ADD : 0;
@@ -43,6 +45,7 @@ bool TurtleDrawingRegistryGet(
    label.active = record.active;
    label.key = record.request.key;
    label.text = record.request.text;
+   label.tooltip = record.request.tooltip;
    label.clr = record.request.clr;
    return true;
 }

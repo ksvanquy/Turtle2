@@ -91,8 +91,11 @@ void OnStart()
          presentation.exit3 == 97.0 &&
          presentation.exit4 == 98.0 &&
          presentation.labelCount == 3 &&
-         presentation.labels[0].text == "STOP 2N ×2" &&
-         presentation.labels[1].text == "STOP 2N →1U" &&
+         presentation.labels[0].text == "×" &&
+         presentation.labels[0].tooltip == "STOP 2N ×2" &&
+         presentation.labels[0].clr == clrRed &&
+         presentation.labels[1].text == "×" &&
+         presentation.labels[1].tooltip == "STOP 2N →1U" &&
          presentation.labels[2].text == "EXIT 20D");
 
    PrintFormat("TestIndicatorReplay: %d passed, %d failed",

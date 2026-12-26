@@ -20,6 +20,7 @@ struct TurtlePresentationLabel
    bool isAdd;
    string key;
    string text;
+   string tooltip;
    color clr;
 };
 
@@ -55,7 +56,8 @@ void TurtlePresentationAddLabel(
    bool below,
    const string text,
    color clr,
-   bool isAdd = false)
+   bool isAdd = false,
+   const string tooltip = "")
 {
    if(data.labelCount >= TURTLE_PRESENTATION_MAX_LABELS)
    {
@@ -70,6 +72,7 @@ void TurtlePresentationAddLabel(
    data.labels[index].isAdd = isAdd;
    data.labels[index].key = key;
    data.labels[index].text = text;
+   data.labels[index].tooltip = tooltip;
    data.labels[index].clr = clr;
 }
 

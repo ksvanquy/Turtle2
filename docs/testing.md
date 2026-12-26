@@ -38,7 +38,7 @@ Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Scenarios`:
 - H1 refinement kiểm tra duyệt từng H1 với mức D1 cố định, chấp nhận lệch cực trị
   tối đa một tick và fallback khi cực trị gộp không khớp.
 - Indicator buffers map presentation data vào các plot marker riêng.
-- Nhãn Stop gộp các exit cùng nến, giá và loại thành một nhãn có số lượng,
+- Exit Stop hiển thị dấu × đỏ; tooltip gộp các exit cùng nến, giá và loại,
   nhưng giữ nguyên event count và buffer theo từng exit.
 - DrawingRegistry cập nhật duy nhất theo key và prune nhãn theo lookback.
 - DrawingLayout đặt label theo hướng trên/dưới mà không gọi API chart objects.

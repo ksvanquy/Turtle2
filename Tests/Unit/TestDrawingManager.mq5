@@ -80,6 +80,7 @@ void OnStart()
    textRequest.time1 = (datetime)175;
    textRequest.price1 = 10.0;
    textRequest.text = "FIRST";
+   textRequest.tooltip = "FIRST TOOLTIP";
    textRequest.clr = clrGreen;
    textRequest.fontSize = 8;
    textRequest.fontName = TURTLE_DRAWING_FONT_NAME;
@@ -94,8 +95,12 @@ void OnStart()
       TURTLE_DRAWING_OBJECT_PREFIX, textRequest,
       textPlacement, created);
    Check("TC252_drawing_object_creates_chart_label",
-         objectUpdated && created && ObjectFind(0, objectName) >= 0);
+         objectUpdated && created &&
+         ObjectFind(0, objectName) >= 0 &&
+         ObjectGetString(0, objectName, OBJPROP_TOOLTIP) ==
+            "FIRST TOOLTIP");
    textRequest.text = "SECOND";
+   textRequest.tooltip = "SECOND TOOLTIP";
    textRequest.clr = clrRed;
    textRequest.fontSize = 9;
    objectUpdated = MT5DrawingObjectUpsert(
@@ -103,7 +108,9 @@ void OnStart()
       textPlacement, created);
    Check("TC253_drawing_object_updates_existing_label",
          objectUpdated && !created &&
-         ObjectGetString(0, objectName, OBJPROP_TEXT) == "SECOND");
+         ObjectGetString(0, objectName, OBJPROP_TEXT) == "SECOND" &&
+         ObjectGetString(0, objectName, OBJPROP_TOOLTIP) ==
+            "SECOND TOOLTIP");
    MT5DrawingObjectDelete(TURTLE_DRAWING_OBJECT_PREFIX, objectKey);
    Check("TC254_drawing_object_deletes_chart_label",
          ObjectFind(0, objectName) < 0);
@@ -157,7 +164,7 @@ void OnStart()
    TurtlePresentationReset(presentation);
    TurtlePresentationAddLabel(
       presentation, "presentation_label", updatedTime, 12.0, true,
-      "PRESENTATION", clrBlue);
+      "PRESENTATION", clrBlue, false, "PRESENTATION TOOLTIP");
    TurtlePresentationAddLabel(
       presentation, "presentation_add", updatedTime, 13.0, true,
       "ADD", TURTLE_CLR_ADD, true);
@@ -171,7 +178,8 @@ void OnStart()
    Check("TC270_drawing_manager_consumes_presentation_labels",
             TurtleDrawingRegistryCount() == labelIndex + 3 &&
             foundPresentationLabel &&
-            presentationLabel.key == "presentation_label");
+            presentationLabel.key == "presentation_label" &&
+            presentationLabel.tooltip == "PRESENTATION TOOLTIP");
    Check("TC249_registry_tracks_add_label_kind",
          foundAddLabel && addLabel.isAdd);
 

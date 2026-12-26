@@ -46,7 +46,8 @@ void TurtleDrawingManagerApplyPresentation(
          data.labels[i].below,
          data.labels[i].text,
          data.labels[i].clr,
-         data.labels[i].isAdd);
+         data.labels[i].isAdd,
+         data.labels[i].tooltip);
    }
 }
 

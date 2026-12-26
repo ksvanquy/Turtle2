@@ -18,6 +18,7 @@ struct MT5DrawingRequest
    datetime                time2;
    double                  price2;
    string                  text;
+   string                  tooltip;
    color                   clr;
    ENUM_ANCHOR_POINT       anchor;
    ENUM_LINE_STYLE         style;

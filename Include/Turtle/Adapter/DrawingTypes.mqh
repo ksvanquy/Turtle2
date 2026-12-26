@@ -14,6 +14,7 @@ struct TurtleDrawingLabel
    bool active;
    string key;
    string text;
+   string tooltip;
    color clr;
 };
 

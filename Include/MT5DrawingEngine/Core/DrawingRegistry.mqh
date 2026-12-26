@@ -19,6 +19,7 @@ bool MT5DrawingRequestChanged(
           left.time2 != right.time2 ||
           left.price2 != right.price2 ||
           left.text != right.text ||
+          left.tooltip != right.tooltip ||
           left.clr != right.clr ||
           left.anchor != right.anchor ||
           left.style != right.style ||

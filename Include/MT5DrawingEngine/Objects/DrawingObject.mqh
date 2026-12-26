@@ -59,6 +59,11 @@ bool MT5DrawingObjectSetCommonProperties(
       0, name, OBJPROP_BACK, false) && updated;
    updated = ObjectSetInteger(
       0, name, OBJPROP_COLOR, request.clr) && updated;
+   string tooltip = request.tooltip;
+   if(StringLen(tooltip) == 0)
+      tooltip = "\n";
+   updated = ObjectSetString(
+      0, name, OBJPROP_TOOLTIP, tooltip) && updated;
 
    if(request.kind == MT5_DRAWING_TEXT)
    {
