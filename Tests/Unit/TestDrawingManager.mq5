@@ -37,6 +37,41 @@ void OnStart()
          TurtleDrawingLayoutVerticalPosition(100, true, 10, 5) > 100 &&
          TurtleDrawingLayoutVerticalPosition(100, false, 10, 5) < 100);
 
+   double boxLeft[], boxRight[], boxTop[], boxBottom[];
+   ArrayResize(boxLeft, 1);
+   ArrayResize(boxRight, 1);
+   ArrayResize(boxTop, 1);
+   ArrayResize(boxBottom, 1);
+   boxLeft[0] = 20;
+   boxRight[0] = 40;
+   boxTop[0] = 30;
+   boxBottom[0] = 45;
+   Check("TC258_layout_detects_overlapping_boxes",
+         TurtleDrawingLayoutHasCollision(
+            25, 35, 10, 8,
+            boxLeft, boxRight, boxTop, boxBottom, 1) &&
+         !TurtleDrawingLayoutHasCollision(
+            45, 50, 10, 8,
+            boxLeft, boxRight, boxTop, boxBottom, 1));
+
+   TurtleDrawingLabel invalidLabel[];
+   TurtleDrawingPlacement invalidPlacement[];
+   ArrayResize(invalidLabel, 1);
+   invalidLabel[0].key = "invalid_placement";
+   invalidLabel[0].anchorTime = (datetime)0;
+   invalidLabel[0].anchorPrice = EMPTY_VALUE;
+   invalidLabel[0].below = false;
+   invalidLabel[0].text = "INVALID";
+   invalidLabel[0].clr = clrGray;
+   invalidLabel[0].isAdd = false;
+   invalidLabel[0].rendered = false;
+   invalidLabel[0].active = true;
+   bool layoutComputed = TurtleDrawingLayoutCompute(
+      invalidLabel, 1, TURTLE_DRAWING_FONT_NAME, 8, 6, true,
+      invalidPlacement);
+   Check("TC259_layout_marks_invalid_anchors_unrenderable",
+         layoutComputed && !invalidPlacement[0].valid);
+
    string objectKey = "object_upsert";
    string objectName = TURTLE_DRAWING_OBJECT_PREFIX + objectKey;
    bool created = false;
@@ -63,14 +98,35 @@ void OnStart()
    TurtlePresentationAddLabel(
       presentation, "presentation_add", updatedTime, 13.0, true,
       "ADD", TURTLE_CLR_ADD, true);
-   TurtleDrawingManagerApplyPresentation(presentation, true, false);
+   TurtleDrawingManagerApplyPresentation(presentation);
    Check("TC247_drawing_manager_consumes_presentation_labels",
-            g_turtleDrawingLabelCount == labelIndex + 2 &&
+            g_turtleDrawingLabelCount == labelIndex + 3 &&
             g_turtleDrawingLabels[labelIndex + 1].key ==
             "presentation_label");
-   TurtleDrawingManagerApplyPresentation(presentation, true, true);
-   Check("TC249_drawing_manager_filters_add_labels_by_option",
-            g_turtleDrawingLabelCount == labelIndex + 3);
+   Check("TC249_registry_tracks_add_label_kind",
+         g_turtleDrawingLabels[labelIndex + 2].isAdd);
+
+   bool lifecycleCreated = false;
+   string lifecycleName =
+      TURTLE_DRAWING_OBJECT_PREFIX + "presentation_add";
+   TurtleDrawingObjectUpsert(
+      "presentation_add", updatedTime, 13.0, "ADD", TURTLE_CLR_ADD,
+      ANCHOR_LEFT, 8, lifecycleCreated);
+   TurtleDrawingManagerSetOptions(false, true);
+   Check("TC255_disabling_labels_deletes_objects_keeps_registry",
+         lifecycleCreated &&
+         !g_turtleDrawingEnabled &&
+         g_turtleDrawingLabelCount == labelIndex + 3 &&
+         ObjectFind(0, lifecycleName) < 0);
+   TurtleDrawingManagerSetOptions(true, false);
+   Check("TC256_enabling_labels_marks_registry_dirty",
+         g_turtleDrawingEnabled &&
+         !g_turtleDrawingAddLabelsEnabled &&
+         TurtleDrawingManagerIsDirty());
+   TurtleDrawingManagerSetOptions(true, true);
+   Check("TC257_reenabling_add_labels_marks_registry_dirty",
+         g_turtleDrawingAddLabelsEnabled &&
+         TurtleDrawingManagerIsDirty());
 
    string oldObjectName =
       TURTLE_DRAWING_OBJECT_PREFIX + "renderer_old";

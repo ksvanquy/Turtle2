@@ -32,11 +32,12 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 - `DrawingRegistry.mqh`: giữ danh sách nhãn, key, trạng thái cập nhật và prune
   theo thời gian.
 - `DrawingObject.mqh`: tạo, cập nhật và xóa chart objects.
-- `DrawingLayout.mqh`: tính tọa độ, kích thước và tránh va chạm; không thao tác
-  chart objects.
+- `DrawingLayout.mqh`: tính tọa độ, kích thước, placement hợp lệ và tránh va
+  chạm; không thao tác chart objects.
 - `DrawingManager.mqh`: điều phối Registry, Layout và Object để quản lý vòng đời
-  nhãn. Chart objects là cơ chế hiển thị riêng, không dùng indicator buffers để
-  quản lý vòng đời.
+  nhãn và đồng bộ khi bật/tắt labels. Placement không hợp lệ sẽ không được vẽ;
+  Registry giữ dữ liệu để layout lại khi chart đổi. Chart objects là cơ chế hiển
+  thị riêng, không dùng indicator buffers để quản lý vòng đời.
 - ID nhãn sự kiện dùng timestamp cùng loại event và sequence, không dùng bar index.
 
 ## Risk

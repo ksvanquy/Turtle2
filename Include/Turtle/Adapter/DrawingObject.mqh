@@ -74,16 +74,23 @@ bool TurtleDrawingObjectUpsert(
    return updated;
 }
 
-void TurtleDrawingObjectDelete(const string key)
+bool TurtleDrawingObjectDelete(const string key)
 {
    string name = TURTLE_DRAWING_OBJECT_PREFIX + key;
-   if(ObjectFind(0, name) < 0) return;
+   if(ObjectFind(0, name) < 0) return true;
 
    ResetLastError();
-   if(!ObjectDelete(0, name))
-      PrintFormat(
-         "DrawingObject: failed to delete %s (error %d)",
-         name, GetLastError());
+   if(ObjectDelete(0, name)) return true;
+   PrintFormat(
+      "DrawingObject: failed to delete %s (error %d)",
+      name, GetLastError());
+   return false;
+}
+
+bool TurtleDrawingObjectExists(const string key)
+{
+   return ObjectFind(
+      0, TURTLE_DRAWING_OBJECT_PREFIX + key) >= 0;
 }
 
 void TurtleDrawingObjectDeleteAll()

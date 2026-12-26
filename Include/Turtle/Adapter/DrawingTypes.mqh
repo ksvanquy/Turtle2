@@ -6,6 +6,9 @@ struct TurtleDrawingLabel
    datetime anchorTime;
    double anchorPrice;
    bool below;
+   bool isAdd;
+   bool rendered;
+   bool active;
    string key;
    string text;
    color clr;
@@ -14,6 +17,7 @@ struct TurtleDrawingLabel
 struct TurtleDrawingPlacement
 {
    string key;
+   bool valid;
    datetime time;
    double price;
    int anchor;

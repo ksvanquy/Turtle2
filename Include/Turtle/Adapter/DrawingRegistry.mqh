@@ -14,7 +14,8 @@ bool TurtleDrawingRegistryUpsert(
    double anchorPrice,
    bool below,
    const string text,
-   color clr)
+   color clr,
+   bool isAdd = false)
 {
    for(int i = 0; i < g_turtleDrawingLabelCount; i++)
    {
@@ -24,6 +25,8 @@ bool TurtleDrawingRegistryUpsert(
          g_turtleDrawingLabels[i].anchorTime != anchorTime ||
          g_turtleDrawingLabels[i].anchorPrice != anchorPrice ||
          g_turtleDrawingLabels[i].below != below ||
+         g_turtleDrawingLabels[i].isAdd != isAdd ||
+         !g_turtleDrawingLabels[i].active ||
          g_turtleDrawingLabels[i].text != text ||
          g_turtleDrawingLabels[i].clr != clr;
       if(!changed) return false;
@@ -31,6 +34,8 @@ bool TurtleDrawingRegistryUpsert(
       g_turtleDrawingLabels[i].anchorTime = anchorTime;
       g_turtleDrawingLabels[i].anchorPrice = anchorPrice;
       g_turtleDrawingLabels[i].below = below;
+      g_turtleDrawingLabels[i].isAdd = isAdd;
+      g_turtleDrawingLabels[i].active = true;
       g_turtleDrawingLabels[i].text = text;
       g_turtleDrawingLabels[i].clr = clr;
       g_turtleDrawingRegistryDirty = true;
@@ -43,6 +48,9 @@ bool TurtleDrawingRegistryUpsert(
    g_turtleDrawingLabels[index].anchorTime = anchorTime;
    g_turtleDrawingLabels[index].anchorPrice = anchorPrice;
    g_turtleDrawingLabels[index].below = below;
+   g_turtleDrawingLabels[index].isAdd = isAdd;
+   g_turtleDrawingLabels[index].rendered = false;
+   g_turtleDrawingLabels[index].active = true;
    g_turtleDrawingLabels[index].key = key;
    g_turtleDrawingLabels[index].text = text;
    g_turtleDrawingLabels[index].clr = clr;
@@ -75,33 +83,38 @@ bool TurtleDrawingRegistryRemove(const string key)
    return removed;
 }
 
-int TurtleDrawingRegistryPruneBefore(
-   datetime oldestTime,
-   string &removedKeys[])
+bool TurtleDrawingRegistryDeactivate(const string key)
 {
-   ArrayResize(removedKeys, 0);
-   int kept = 0;
    for(int i = 0; i < g_turtleDrawingLabelCount; i++)
    {
-      if(g_turtleDrawingLabels[i].anchorTime < oldestTime)
+      if(g_turtleDrawingLabels[i].key != key) continue;
+      if(g_turtleDrawingLabels[i].active)
       {
-         int removedCount = ArraySize(removedKeys);
-         ArrayResize(removedKeys, removedCount + 1);
-         removedKeys[removedCount] = g_turtleDrawingLabels[i].key;
-         continue;
+         g_turtleDrawingLabels[i].active = false;
+         g_turtleDrawingRegistryDirty = true;
       }
-
-      if(kept != i)
-         g_turtleDrawingLabels[kept] = g_turtleDrawingLabels[i];
-      kept++;
+      return true;
    }
+   return false;
+}
 
-   if(kept != g_turtleDrawingLabelCount)
+int TurtleDrawingRegistryExpiredKeys(
+   datetime oldestTime,
+   string &expiredKeys[])
+{
+   ArrayResize(expiredKeys, 0);
+   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
    {
-      g_turtleDrawingLabelCount = kept;
-      g_turtleDrawingRegistryDirty = true;
+      if(g_turtleDrawingLabels[i].anchorTime >= oldestTime) continue;
+      int expiredCount = ArraySize(expiredKeys);
+      if(ArrayResize(expiredKeys, expiredCount + 1) != expiredCount + 1)
+      {
+         Print("DrawingRegistry: unable to allocate expired label keys");
+         return -1;
+      }
+      expiredKeys[expiredCount] = g_turtleDrawingLabels[i].key;
    }
-   return ArraySize(removedKeys);
+   return ArraySize(expiredKeys);
 }
 
 void TurtleDrawingRegistryClear()
@@ -115,6 +128,27 @@ void TurtleDrawingRegistryClear()
 void TurtleDrawingRegistryMarkObjectCreated()
 {
    g_turtleDrawingCreatedObjects++;
+}
+
+void TurtleDrawingRegistryMarkRendered(const string key, bool rendered)
+{
+   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
+   {
+      if(g_turtleDrawingLabels[i].key != key) continue;
+      g_turtleDrawingLabels[i].rendered = rendered;
+      return;
+   }
+}
+
+void TurtleDrawingRegistryMarkAllDirty()
+{
+   if(g_turtleDrawingLabelCount > 0)
+      g_turtleDrawingRegistryDirty = true;
+}
+
+void TurtleDrawingRegistryResetCreatedObjectCount()
+{
+   g_turtleDrawingCreatedObjects = 0;
 }
 
 void TurtleDrawingRegistryMarkClean()

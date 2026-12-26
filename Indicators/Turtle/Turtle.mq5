@@ -128,8 +128,7 @@ void OnChartEvent(const int id,
                   const string &sparam)
 {
    if(id != CHARTEVENT_CHART_CHANGE) return;
-   TurtleDrawingManagerLayout(
-      InpShowLabels, InpFontSize, InpLabelGapPx);
+   TurtleDrawingManagerLayout(InpFontSize, InpLabelGapPx);
    ChartRedraw();
 }
 
@@ -201,6 +200,8 @@ int OnCalculate(const int rates_total,
       g_barReason = "Chưa có sự kiện";
       NBuf[0] = EMPTY_VALUE;
    }
+   TurtleDrawingManagerSetOptions(
+      InpShowLabels, InpShowAddLabels);
 
    TurtleIndicatorPresentation presentation;
    for(int i = 1; i < rates_total - 1; i++)
@@ -241,8 +242,7 @@ int OnCalculate(const int rates_total,
          InpLabelLookback <= 0 ||
          g_next >= rates_total - InpLabelLookback;
       if(inLookback)
-         TurtleDrawingManagerApplyPresentation(
-            presentation, InpShowLabels, InpShowAddLabels);
+         TurtleDrawingManagerApplyPresentation(presentation);
       g_next++;
    }
 
@@ -259,8 +259,7 @@ int OnCalculate(const int rates_total,
       BuyA, SellA, AddBuyA, AddSellA, ExitA,
       AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
       Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
-   TurtleDrawingManagerApplyPresentation(
-      presentation, InpShowLabels, InpShowAddLabels);
+   TurtleDrawingManagerApplyPresentation(presentation);
 
    if(InpLabelLookback > 0)
       TurtleDrawingManagerPrune(
@@ -291,7 +290,7 @@ int OnCalculate(const int rates_total,
             DoubleToString(live.stop[live.units - 1], _Digits),
             TurtlePresentationDirColor(live.dir));
       TurtleDrawingManagerApplyPresentation(
-         presentation, true, false);
+         presentation);
    }
    else
    {
@@ -299,8 +298,7 @@ int OnCalculate(const int rates_total,
       TurtleDrawingManagerRemove("LIVE_SL");
    }
    if(first || TurtleDrawingManagerIsDirty())
-      TurtleDrawingManagerLayout(
-         InpShowLabels, InpFontSize, InpLabelGapPx);
+      TurtleDrawingManagerLayout(InpFontSize, InpLabelGapPx);
 
    double n = NBuf[last - 1];
    string side =
