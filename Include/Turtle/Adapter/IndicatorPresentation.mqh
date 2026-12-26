@@ -10,7 +10,7 @@ const color TURTLE_CLR_ADD = C'0,188,212';
 const color TURTLE_CLR_EXIT = C'255,152,0';
 const color TURTLE_CLR_STOP = C'233,30,99';
 
-#define TURTLE_PRESENTATION_MAX_LABELS 10
+#define TURTLE_PRESENTATION_MAX_LABELS 10 // Four Add + four Exit + entry + ambiguity.
 
 struct TurtlePresentationLabel
 {

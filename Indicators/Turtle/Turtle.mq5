@@ -268,10 +268,6 @@ int OnCalculate(const int rates_total,
       TurtleIndicatorPruneLabels(
          time[MathMax(0, last - InpLabelLookback + 1)]);
 
-   if(first || g_turtleIndicatorLabelsDirty)
-      TurtleIndicatorLayoutLabels(
-         InpShowLabels, InpFontSize, InpLabelGapPx);
-
    TurtlePresentationReset(presentation);
    if(InpShowLabels && !live.replayPaused)
    {
@@ -304,6 +300,9 @@ int OnCalculate(const int rates_total,
       TurtleDrawingManagerRemoveLabel("LIVE_CH");
       TurtleDrawingManagerRemoveLabel("LIVE_SL");
    }
+   if(first || g_turtleIndicatorLabelsDirty)
+      TurtleIndicatorLayoutLabels(
+         InpShowLabels, InpFontSize, InpLabelGapPx);
    TurtleIndicatorLayoutLiveLabels(
       InpShowLabels, InpFontSize, InpLabelGapPx);
 

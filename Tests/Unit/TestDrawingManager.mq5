@@ -42,11 +42,17 @@ void OnStart()
    TurtlePresentationAddLabel(
       presentation, "presentation_label", updatedTime, 12.0, true,
       "PRESENTATION", clrBlue);
-   TurtleDrawingManagerApplyPresentation(presentation, true, true);
+   TurtlePresentationAddLabel(
+      presentation, "presentation_add", updatedTime, 13.0, true,
+      "ADD", TURTLE_CLR_ADD, true);
+   TurtleDrawingManagerApplyPresentation(presentation, true, false);
    Check("TC247_drawing_manager_consumes_presentation_labels",
          g_turtleIndicatorLabelCount == labelIndex + 2 &&
          g_turtleIndicatorLabels[labelIndex + 1].key ==
             "presentation_label");
+   TurtleDrawingManagerApplyPresentation(presentation, true, true);
+   Check("TC249_drawing_manager_filters_add_labels_by_option",
+         g_turtleIndicatorLabelCount == labelIndex + 3);
 
    string oldObjectName = TURTLE_LABEL_PREFIX + "renderer_old";
    ObjectDelete(0, oldObjectName);
@@ -59,10 +65,11 @@ void OnStart()
    TurtleIndicatorPruneLabels((datetime)200);
    Check("TC243_renderer_prunes_labels_outside_lookback",
          oldObjectCreated &&
-            g_turtleIndicatorLabelCount == labelIndex + 3 &&
+            g_turtleIndicatorLabelCount == labelIndex + 4 &&
          ObjectFind(0, oldObjectName) < 0);
 
    TurtleDrawingManagerRemoveLabel("presentation_label");
+   TurtleDrawingManagerRemoveLabel("presentation_add");
    Check("TC248_drawing_manager_removes_managed_label",
             g_turtleIndicatorLabelCount == labelIndex + 2);
 
