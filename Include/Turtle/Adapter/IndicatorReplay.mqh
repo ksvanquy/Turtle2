@@ -203,12 +203,35 @@ void TurtleIndicatorReplayBuildPresentation(
       if(bar.exits[event].price <= 0) continue;
       string label = "";
       if(bar.exits[event].byStop)
-         TurtleIndicatorReplayAppendBarLabel(
-            label, TurtlePresentationStopCode(
-               bar.exits[event].unitsLeft));
+      {
+         int matchingStops = 0;
+         bool alreadyDisplayed = false;
+         for(int candidate = 0; candidate < bar.exitCount; candidate++)
+         {
+            if(!bar.exits[candidate].byStop ||
+               bar.exits[candidate].byChannel !=
+                  bar.exits[event].byChannel ||
+               bar.exits[candidate].price != bar.exits[event].price)
+               continue;
+
+            matchingStops++;
+            if(candidate < event)
+               alreadyDisplayed = true;
+         }
+         if(!alreadyDisplayed)
+         {
+            string stopLabel = matchingStops > 1
+                               ? "STOP 2N ×" +
+                                 IntegerToString(matchingStops)
+                               : TurtlePresentationStopCode(
+                                    bar.exits[event].unitsLeft);
+            TurtleIndicatorReplayAppendBarLabel(label, stopLabel);
+         }
+      }
       if(bar.exits[event].byChannel)
          TurtleIndicatorReplayAppendBarLabel(
             label, params.system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D");
+      if(StringLen(label) == 0) continue;
       TurtlePresentationAddLabel(
          presentation,
          TurtleIndicatorReplayEventKey(time[i], "EXIT", event),

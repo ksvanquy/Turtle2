@@ -44,6 +44,57 @@ void OnStart()
          presentation.exit3 == 32.0 &&
          presentation.exit4 == 33.0);
 
+   TurtleParams params;
+   InitParams(params, SYSTEM_2);
+   double high[], low[], close[], n[];
+   datetime time[];
+   InitPrimary(high, low, close);
+   ArrayResize(n, 56);
+   ArrayResize(time, 56);
+   ArrayInitialize(n, 0.0);
+   for(int i = 0; i < 56; i++)
+      time[i] = D'2024.01.01 00:00' + i * PeriodSeconds(PERIOD_D1);
+
+   State state;
+   ZeroMemory(state);
+   TurtleBar stopBar;
+   ZeroMemory(stopBar);
+   stopBar.enHi = 100.0;
+   stopBar.enLo = 80.0;
+   stopBar.exHi = 110.0;
+   stopBar.exLo = 90.0;
+   stopBar.exitCount = 4;
+   stopBar.exits[0].direction = 1;
+   stopBar.exits[0].price = 98.0;
+   stopBar.exits[0].byStop = true;
+   stopBar.exits[0].unitsLeft = 3;
+   stopBar.exits[1].direction = 1;
+   stopBar.exits[1].price = 98.0;
+   stopBar.exits[1].byStop = true;
+   stopBar.exits[1].unitsLeft = 2;
+   stopBar.exits[2].direction = 1;
+   stopBar.exits[2].price = 97.0;
+   stopBar.exits[2].byStop = true;
+   stopBar.exits[2].unitsLeft = 1;
+   stopBar.exits[3].direction = 1;
+   stopBar.exits[3].price = 98.0;
+   stopBar.exits[3].byChannel = true;
+   stopBar.exits[3].unitsLeft = 0;
+   string reason = "";
+   TurtleIndicatorReplayBuildPresentation(
+      state, params, 55, time, high, low, close, n,
+      stopBar, reason, presentation);
+   Check("TC306_display_groups_same_price_stop_exits_only",
+         stopBar.exitCount == 4 &&
+         presentation.exit == 98.0 &&
+         presentation.exit2 == 98.0 &&
+         presentation.exit3 == 97.0 &&
+         presentation.exit4 == 98.0 &&
+         presentation.labelCount == 3 &&
+         presentation.labels[0].text == "STOP 2N ×2" &&
+         presentation.labels[1].text == "STOP 2N →1U" &&
+         presentation.labels[2].text == "EXIT 20D");
+
    PrintFormat("TestIndicatorReplay: %d passed, %d failed",
                g_passed, g_failed);
 }
