@@ -20,10 +20,17 @@ docs/
 
 ## Chạy Indicator
 
-1. Sao chép thư mục `Include/Turtle` vào thư mục `MQL5\Include\Turtle`.
-2. Sao chép `Indicators\Turtle\Turtle.mq5` vào `MQL5\Indicators\Turtle`.
-3. Compile và kéo Indicator lên chart.
-4. Luật gốc Turtle được thiết kế cho khung D1.
+Chạy lệnh sau trong PowerShell từ thư mục repo để tự đồng bộ code sang MT5 mỗi giây:
+
+```powershell
+.\Scripts\Sync-MT5.ps1 -Watch
+```
+
+Giữ cửa sổ PowerShell này mở khi phát triển; nhấn `Ctrl+C` để dừng. Script đồng
+bộ `Include\Turtle` và `Indicators\Turtle` vào thư mục MQL5 đã cài đặt. Có thể
+chỉ đồng bộ một lần bằng cách bỏ `-Watch`, hoặc chỉ định thư mục khác bằng
+`-Mql5Path 'C:\duong-dan\MQL5'`. Sau khi sửa code, compile Indicator trong
+MetaEditor rồi kéo lên chart. Luật gốc Turtle được thiết kế cho khung D1.
 
 ## Tham số chính
 
@@ -39,4 +46,3 @@ thực tế có thể khác mô phỏng.
 
 Các script trong `Tests\Unit` và `Tests\Scenarios` kiểm thử module và replay
 liên quan đến Indicator. Compile từng script trong MetaEditor và chạy từ Navigator.
-#
