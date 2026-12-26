@@ -3,6 +3,8 @@
 
 #include <Turtle\Domain\TurtleTypes.mqh>
 
+#define TURTLE_MAX_DAILY_EVENTS 128
+
 struct VirtualState
 {
    bool   active;
@@ -19,12 +21,17 @@ struct State
    int          units;
    bool         reduced;
    bool         isFailsafe;
-   bool         replayPaused;
-   int          replayPauseIndex;
    double       n;
    double       lastFill;
    double       stop[4];
    VirtualState virt;
+};
+
+struct TurtleEntryEvent
+{
+   int    direction;
+   double price;
+   bool   failsafe;
 };
 
 struct TurtleAddEvent
@@ -46,18 +53,19 @@ struct TurtleExitEvent
 struct TurtleBar
 {
    double enHi, enLo, exHi, exLo;
-   bool   ambiguous;
-   bool   replayPaused;
+   bool   assumed;
 
    int    entryDir;
    double entryPx;
    bool   entryFailsafe;
+   int    entryCount;
+   TurtleEntryEvent entries[TURTLE_MAX_DAILY_EVENTS];
 
    int    addCount;
-   TurtleAddEvent adds[4];
+   TurtleAddEvent adds[TURTLE_MAX_DAILY_EVENTS];
 
    int    exitCount;
-   TurtleExitEvent exits[4];
+   TurtleExitEvent exits[TURTLE_MAX_DAILY_EVENTS];
 };
 
 #endif

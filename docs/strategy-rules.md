@@ -37,36 +37,58 @@ Trước khi đủ 20 nến, N không có giá trị.
   - breakout trước đó thua thì breakout 20 nến kế tiếp được nhận;
   - breakout 20 nến bị bỏ qua vẫn có thể tạo tín hiệu Failsafe 55.
 
-## Nến OHLC mơ hồ: giới hạn replay, không phải luật Turtle
+## Thứ tự xử lý OHLC trên D1
 
-Bộ luật Turtle gốc định nghĩa các mức Entry, Add, Stop và Exit. “Nến mơ hồ”
-không phải một setup hay tín hiệu bổ sung của chiến lược; đây là giới hạn khi
-replay chỉ có OHLC. OHLC cho biết Open, High, Low và Close nhưng không cho biết
-giá đã đi qua các mức nào trước/sau nhau trong nến. Vì vậy không thể tự khẳng
-định thứ tự khớp chỉ từ các giá trị này.
+Replay D1 dùng các kênh và N đã đóng; nó không hủy nến khi OHLC không xác định
+được đường đi giá. Các trường hợp dưới đây được áp dụng theo thứ tự ưu tiên:
 
-Implementation đánh dấu một nến mơ hồ khi các sự kiện cần thứ tự hóa cùng xảy ra,
-ví dụ:
+1. Nếu Open đã vượt Stop thì Stop khớp tại Open (LONG: `Open <= Stop`;
+   SHORT: `Open >= Stop`). Nếu Open vượt hẳn channel exit (LONG:
+   `Open < Exit Low`; SHORT: `Open > Exit High`), đóng toàn bộ Unit tại Open.
+   Channel chỉ được coi là vượt khi Open ít nhất một tick ở phía ngoài mức.
+2. Nếu intrabar chạm cả Stop và channel exit, xử lý mức gần Open hơn trước;
+   nếu khoảng cách bằng nhau, Stop trước. Stop từng phần tiếp tục xét các mức
+   còn lại. Channel exit đóng toàn bộ Unit còn lại.
+3. Nếu đóng hết vị thế rồi breakout ngược chiều xuất hiện cùng nến, ghi Exit
+   trước rồi xét Entry ngược chiều.
+4. Nếu breakout cùng chiều vị thế vừa đóng, chỉ ghi Exit, không vào lại trong
+   nến đó.
+5. Nếu vị thế đang mở và nến chạm Add cùng Stop/channel exit, nhưng Open chưa
+   vượt mức exit, áp dụng giả định bất lợi: xử lý tất cả Add hợp lệ đã chạm
+   trước Exit.
+6. Sau Entry/Add, nếu cùng nến chạm Stop mới, Close ở phía ngoài Stop thì Stop
+   khớp; nếu Close không vượt Stop thì giữ vị thế và đánh dấu giả định.
+7. Khi đang flat mà nến phá cả hai biên Entry, không vào lệnh.
 
-- cùng nến chạm cả breakout mua và breakout bán;
-- breakout mới trùng với kết quả đóng virtual System 1;
-- stop và channel exit cùng bị chạm, kể cả lệnh virtual;
-- Add cùng nến với stop/channel exit;
-- Entry/Add mới cùng nến chạm stop vừa phát sinh;
-- thoát hết vị thế cùng nến có breakout mới.
+Sau khi Open đã làm khớp một phần Stop, không Add thêm trong nến đó; các Unit
+còn lại tiếp tục được xét theo High/Low. Mọi fill do gap Open được ghi tại Open.
+Fill Stop intrabar ở mức Stop; fill channel intrabar giữ quy ước một tick ngoài
+kênh. Stop partial tiếp tục xét các Unit còn lại.
 
-Khi phát hiện mơ hồ, implementation loại bỏ toàn bộ thay đổi state và event dự
-kiến của nến đó, giữ state từ trước nến. Marker trên chart chỉ báo nến bị bỏ
-qua; nó không khẳng định lệnh đã hoặc chưa khớp.
+Chỉ các nến phải dùng giả định của Rule 5, Rule 6 (trường hợp giữ vị thế), hoặc
+Rule 7 mới có cờ và marker “OHLC ASSUMPTION”. Những nến đó vẫn cập nhật state và
+events bình thường. Các quy tắc này cũng áp dụng cho virtual System 1. Nếu
+virtual System 1 đóng rồi có breakout ngược chiều, ghi kết quả thắng/thua trước,
+sau đó mở virtual trade mới theo breakout. Virtual thắng thì breakout 20 nến
+không mở lệnh thật, nhưng Failsafe 55 vẫn có thể mở; virtual thua thì breakout
+20 nến được phép mở lệnh thật. Breakout cùng chiều virtual vừa đóng không mở lại
+virtual trong nến đó.
 
-- `InpPauseOnAmbiguousOHLC=false` (mặc định): bỏ qua nến đó rồi tiếp tục replay
-  từ state trước nến ở nến kế tiếp.
-- `InpPauseOnAmbiguousOHLC=true`: giữ state trước nến và dừng replay tại đó.
+## H1 refinement cho nến có giả định
 
-Ở chế độ mặc định, bỏ qua nến không có nghĩa là Stop chắc chắn không bị chạm.
-Ví dụ, nếu OHLC chạm cả Stop và một mức Exit, mô phỏng không chọn mức nào đã
-khớp; state cũ được giữ để có thể xem các setup tiếp theo. Kết quả sau đó là
-visualization theo chính sách bỏ qua, không phải lịch sử khớp lệnh xác nhận.
+Chỉ các nến D1 còn cờ giả định sau Giai đoạn 1 mới thử refinement bằng H1.
+Adapter gọi `CopyRates(_Symbol, PERIOD_H1, time[i],
+time[i] + PeriodSeconds(PERIOD_D1) - 1, rates)` và chỉ dùng H1 có thời gian mở
+trong `[time[i], time[i] + 24h)`. Không yêu cầu đủ 24 nến; High/Low gộp phải
+khớp High/Low D1 trong sai số tối đa một tick.
+
+Khi hợp lệ, duyệt H1 tăng dần theo thời gian và cập nhật state sau từng nến.
+N, Entry/Exit channels và Failsafe vẫn lấy từ D1 đã đóng. Nếu H1 thiếu hoặc
+High/Low không khớp, giữ kết quả Giai đoạn 1. Nếu series H1 chưa đồng bộ, indicator
+không chờ bằng vòng lặp: nó tạm commit Giai đoạn 1, rồi ở `OnCalculate` tiếp theo
+thử lại. Khi H1 sẵn sàng, replay từ checkpoint trước D1 sớm nhất đang chờ và tính
+lại các nến sau nó; lần sửa lịch sử này không phát alert mới. Marker D1 được xóa
+nếu H1 giải quyết được thứ tự và không H1 con nào còn phải dùng giả định.
 
 ## Unit và Add
 
@@ -81,12 +103,10 @@ visualization theo chính sách bỏ qua, không phải lịch sử khớp lện
 
 - Stop ban đầu mỗi Unit cách Entry `2N`.
 - Khi stop chạm, Unit giảm dần; stop một phần không đóng toàn bộ vị thế nếu còn Unit.
+- Sau một Stop từng phần, không Add thêm trong cùng nến.
 - System 1 thoát bằng kênh 10 nến.
 - System 2 thoát bằng kênh 20 nến.
 - Không có Take Profit cố định.
-- Sau khi thoát toàn bộ, một breakout mới trong cùng nến được coi là mơ hồ;
-  xử lý theo chính sách tại mục “Nến OHLC mơ hồ”, thay vì giả định thứ tự
-  thoát/đảo chiều.
 
 ## Sizing Unit
 

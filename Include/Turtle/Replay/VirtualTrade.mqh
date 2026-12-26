@@ -7,25 +7,28 @@ bool TurtleVirtualResolveExit(const VirtualState &v,
                               const TurtleParams &p,
                               double exHi, double exLo,
                               double o, double h, double l,
-                              bool &won, bool &ambiguous)
+                              bool &won)
 {
    won = false;
-   ambiguous = false;
    if(!v.active) return false;
 
    double channel = v.dir > 0 ? exLo : exHi;
-   bool stopHit = v.dir > 0 ? l <= v.stop : h >= v.stop;
-   bool channelHit = v.dir > 0 ? l < channel : h > channel;
-   if(!stopHit && !channelHit) return false;
-   if(stopHit && channelHit)
+   bool channelGap = v.dir > 0 ? o < channel : o > channel;
+   bool stopGap = v.dir > 0 ? o <= v.stop : o >= v.stop;
+   if(channelGap || stopGap)
    {
-      ambiguous = true;
+      double gapPrice = o;
+      won = v.dir * (gapPrice - v.entry) > 0.0;
       return true;
    }
 
-   bool byStop =
-      stopHit &&
-      (!channelHit || v.dir * (v.stop - channel) >= 0);
+   bool stopHit = v.dir > 0 ? l <= v.stop : h >= v.stop;
+   bool channelHit = v.dir > 0 ? l < channel : h > channel;
+   if(!stopHit && !channelHit) return false;
+
+   bool byStop = stopHit;
+   if(stopHit && channelHit)
+      byStop = MathAbs(o - v.stop) <= MathAbs(o - channel);
    double level = byStop ? v.stop : channel - v.dir * p.tick;
    double price = v.dir > 0 ? MathMin(o, level) : MathMax(o, level);
    won = v.dir * (price - v.entry) > 0.0;

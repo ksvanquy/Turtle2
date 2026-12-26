@@ -24,14 +24,14 @@ void OnStart()
    presentation.exit2 = 23.0;
    presentation.exit3 = 24.0;
    presentation.exit4 = 25.0;
-   presentation.ambiguous = 26.0;
+   presentation.assumed = 26.0;
    presentation.n = 27.0;
    presentation.entryMid = 12.0;
 
    double enHi[], enLo[], exHi[], exLo[], stopLine[];
    double buy[], sell[], addBuy[], addSell[], exit[];
    double addBuy2[], addSell2[], addBuy3[], addSell3[];
-   double exit2[], exit3[], exit4[], ambiguous[], n[], entryMid[];
+   double exit2[], exit3[], exit4[], assumed[], n[], entryMid[];
    ArrayResize(enHi, 1);
    ArrayResize(enLo, 1);
    ArrayResize(exHi, 1);
@@ -49,7 +49,7 @@ void OnStart()
    ArrayResize(exit2, 1);
    ArrayResize(exit3, 1);
    ArrayResize(exit4, 1);
-   ArrayResize(ambiguous, 1);
+   ArrayResize(assumed, 1);
    ArrayResize(n, 1);
    ArrayResize(entryMid, 1);
 
@@ -58,7 +58,7 @@ void OnStart()
       enHi, enLo, exHi, exLo, stopLine,
       buy, sell, addBuy, addSell, exit,
       addBuy2, addSell2, addBuy3, addSell3,
-      exit2, exit3, exit4, ambiguous, n, entryMid);
+      exit2, exit3, exit4, assumed, n, entryMid);
    Check("TC244_buffers_map_presentation_values",
          enHi[0] == 11.0 && enLo[0] == 10.0 &&
          exHi[0] == 13.0 && exLo[0] == 9.0 &&
@@ -68,7 +68,7 @@ void OnStart()
          addSell2[0] == 19.0 && addBuy3[0] == 20.0 &&
          addSell3[0] == 21.0 && exit[0] == 22.0 &&
          exit2[0] == 23.0 && exit3[0] == 24.0 &&
-         exit4[0] == 25.0 && ambiguous[0] == 26.0 &&
+         exit4[0] == 25.0 && assumed[0] == 26.0 &&
          n[0] == 27.0 && entryMid[0] == 12.0);
 
    PrintFormat("TestIndicatorBuffers: %d passed, %d failed",

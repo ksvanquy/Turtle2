@@ -14,7 +14,7 @@ void TurtleIndicatorBuffersMap(
    double &addBuy2[], double &addSell2[],
    double &addBuy3[], double &addSell3[],
    double &exit2[], double &exit3[], double &exit4[],
-   double &ambiguous[], double &n[], double &entryMid[])
+   double &assumed[], double &n[], double &entryMid[])
 {
    enHi[i] = data.enHi;
    enLo[i] = data.enLo;
@@ -33,7 +33,7 @@ void TurtleIndicatorBuffersMap(
    exit2[i] = data.exit2;
    exit3[i] = data.exit3;
    exit4[i] = data.exit4;
-   ambiguous[i] = data.ambiguous;
+   assumed[i] = data.assumed;
    n[i] = data.n;
    entryMid[i] = data.entryMid;
 }
@@ -47,7 +47,7 @@ void TurtleIndicatorBuffersClearFrom(
    double &addBuy2[], double &addSell2[],
    double &addBuy3[], double &addSell3[],
    double &exit2[], double &exit3[], double &exit4[],
-   double &ambiguous[], double &n[], double &entryMid[],
+   double &assumed[], double &n[], double &entryMid[],
    int start, int total)
 {
    for(int i = start; i < total; i++)
@@ -58,7 +58,7 @@ void TurtleIndicatorBuffersClearFrom(
       addBuy2[i] = addSell2[i] = EMPTY_VALUE;
       addBuy3[i] = addSell3[i] = EMPTY_VALUE;
       exit[i] = exit2[i] = exit3[i] = exit4[i] = EMPTY_VALUE;
-      ambiguous[i] = n[i] = entryMid[i] = EMPTY_VALUE;
+      assumed[i] = n[i] = entryMid[i] = EMPTY_VALUE;
    }
 }
 

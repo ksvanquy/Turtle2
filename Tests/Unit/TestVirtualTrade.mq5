@@ -14,14 +14,12 @@ void OnStart()
    state.entry = 100.0;
    state.stop = 98.0;
    bool won = true;
-   bool ambiguous = true;
    bool shouldClose = TurtleVirtualResolveExit(
       state, params, 120.0, 90.0, 99.0, 101.0, 98.0,
-      won, ambiguous);
+      won);
    Check("TC235_virtual_exit_resolution_does_not_mutate_state",
          shouldClose &&
          !won &&
-         !ambiguous &&
          state.active &&
          !state.hasHistory);
    if(shouldClose)
@@ -40,14 +38,13 @@ void OnStart()
    state.stop = 70.0;
    shouldClose = TurtleVirtualResolveExit(
       state, params, 120.0, 95.0, 99.0, 101.0, 94.0,
-      won, ambiguous);
+      won);
    if(shouldClose)
       TurtleVirtualRecordClose(state, won);
    Check("TC232_virtual_channel_close_records_winner",
          !state.active &&
          state.hasHistory &&
          state.lastWin &&
-         !ambiguous &&
          TurtleVirtualShouldSkipBreakout(state));
 
    TurtleVirtualOpen(state, 1, 100.0, 2.0);

@@ -10,7 +10,7 @@ const color TURTLE_CLR_ADD = C'0,188,212';
 const color TURTLE_CLR_EXIT = C'255,152,0';
 const color TURTLE_CLR_STOP = C'233,30,99';
 
-#define TURTLE_PRESENTATION_MAX_LABELS 10 // Four Add + four Exit + entry + ambiguity.
+#define TURTLE_PRESENTATION_MAX_LABELS 385
 
 struct TurtlePresentationLabel
 {
@@ -29,7 +29,7 @@ struct TurtleIndicatorPresentation
    double buy, sell;
    double addBuy, addSell, addBuy2, addSell2, addBuy3, addSell3;
    double exit, exit2, exit3, exit4;
-   double ambiguous, n, entryMid;
+   double assumed, n, entryMid;
    int labelCount;
    TurtlePresentationLabel labels[TURTLE_PRESENTATION_MAX_LABELS];
 };
@@ -43,7 +43,7 @@ void TurtlePresentationReset(TurtleIndicatorPresentation &data)
    data.addBuy2 = data.addSell2 = EMPTY_VALUE;
    data.addBuy3 = data.addSell3 = EMPTY_VALUE;
    data.exit = data.exit2 = data.exit3 = data.exit4 = EMPTY_VALUE;
-   data.ambiguous = data.n = data.entryMid = EMPTY_VALUE;
+   data.assumed = data.n = data.entryMid = EMPTY_VALUE;
    data.labelCount = 0;
 }
 

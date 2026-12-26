@@ -10,7 +10,7 @@ struct TurtleOHLCBreakout
 {
    int    direction;
    double price;
-   bool   ambiguous;
+   bool   bothSides;
 };
 
 struct TurtleOHLCExitSignal
@@ -18,7 +18,6 @@ struct TurtleOHLCExitSignal
    int    direction;
    double price;
    bool   byStop;
-   bool   ambiguous;
 };
 
 struct TurtleOHLCAddSignal
@@ -27,7 +26,6 @@ struct TurtleOHLCAddSignal
    double price;
 };
 
-// OHLC replay is visualization only and cannot verify fill sequencing.
 void TurtleOHLCReplayCalculateChannels(const TurtleParams &p, int i,
                                        const double &h[],
                                        const double &l[],
@@ -39,228 +37,142 @@ void TurtleOHLCReplayCalculateChannels(const TurtleParams &p, int i,
    bar.exLo = LL(l, i, TurtleExitLen(p.system));
 }
 
-void TurtleOHLCReplayResolveBreakout(const TurtleParams &p, int i,
-                                     const double &o[],
-                                     const double &h[],
-                                     const double &l[],
-                                     const TurtleBar &bar,
+void TurtleOHLCReplayResolveBreakout(const TurtleParams &p,
+                                     double o, double h, double l,
+                                     double enHi, double enLo,
                                      TurtleOHLCBreakout &breakout)
 {
-   bool up = h[i] > bar.enHi;
-   bool down = l[i] < bar.enLo;
-   breakout.ambiguous = false;
-   if(up && down)
-   {
-      breakout.direction = 0;
-      breakout.price = 0.0;
-      breakout.ambiguous = true;
-      return;
-   }
-
-   breakout.direction = up ? 1 : (down ? -1 : 0);
-   breakout.price = up
-                    ? MathMax(o[i], bar.enHi + p.tick)
-                    : MathMin(o[i], bar.enLo - p.tick);
+   bool up = h > enHi;
+   bool down = l < enLo;
+   breakout.bothSides = up && down;
+   breakout.direction = breakout.bothSides ? 0 : (up ? 1 : (down ? -1 : 0));
+   breakout.price = up && !down
+                    ? MathMax(o, enHi + p.tick)
+                    : (down && !up ? MathMin(o, enLo - p.tick) : 0.0);
 }
 
-bool TurtleOHLCReplayResolvePositionExit(
-   const State &s, int i,
-   const double &o[], const double &h[], const double &l[],
-   double exHi, double exLo, double tick,
-   TurtleOHLCExitSignal &signal)
+bool TurtleOHLCReplayOpenBeyondStop(int direction,
+                                    double open,
+                                    double stop)
 {
-   if(s.dir == 0 || s.units <= 0) return false;
-
-   double channel = s.dir > 0 ? exLo : exHi;
-   bool channelHit = s.dir > 0 ? l[i] < channel : h[i] > channel;
-   double stop = s.stop[s.units - 1];
-   bool stopHit = s.dir > 0 ? l[i] <= stop : h[i] >= stop;
-   if(!stopHit && !channelHit) return false;
-   signal.ambiguous = stopHit && channelHit;
-   if(signal.ambiguous) return true;
-
-   if(!s.reduced && s.units < MAX_UNITS)
-   {
-      double addLevel = s.lastFill + s.dir * 0.5 * s.n;
-      bool addHit =
-         s.dir > 0 ? h[i] >= addLevel : l[i] <= addLevel;
-      if(addHit)
-      {
-         signal.ambiguous = true;
-         return true;
-      }
-   }
-
-   signal.direction = s.dir;
-   signal.byStop =
-      stopHit &&
-      (!channelHit || s.dir * (stop - channel) >= 0);
-   double level = signal.byStop ? stop : channel - s.dir * tick;
-   signal.price = s.dir > 0
-                  ? MathMin(o[i], level)
-                  : MathMax(o[i], level);
-   return true;
+   return direction > 0 ? open <= stop : open >= stop;
 }
 
-void TurtleOHLCReplayApplyPositionExit(State &s,
-                                       const TurtleOHLCExitSignal &signal,
-                                       bool &exitedThisBar,
-                                       TurtleBar &result)
+bool TurtleOHLCReplayOpenBeyondChannel(int direction,
+                                       double open,
+                                       double channel)
 {
-   if(result.exitCount >= MAX_UNITS)
+   return direction > 0 ? open < channel : open > channel;
+}
+
+bool TurtleOHLCReplayStopTouched(int direction,
+                                 double low, double high,
+                                 double stop)
+{
+   return direction > 0 ? low <= stop : high >= stop;
+}
+
+bool TurtleOHLCReplayChannelTouched(int direction,
+                                    double low, double high,
+                                    double channel)
+{
+   return direction > 0 ? low < channel : high > channel;
+}
+
+bool TurtleOHLCReplayCloseBeyondStop(int direction,
+                                     double close,
+                                     double stop)
+{
+   return direction > 0 ? close <= stop : close >= stop;
+}
+
+bool TurtleOHLCReplayApplyExit(State &s,
+                               int direction,
+                               double price,
+                               bool byStop,
+                               bool &exitedThisBar,
+                               int &exitedDirection,
+                               TurtleBar &bar)
+{
+   if(bar.exitCount >= TURTLE_MAX_DAILY_EVENTS)
    {
-      result.ambiguous = true;
-      return;
+      Print("TurtleOHLCReplay: daily exit event capacity exceeded");
+      return false;
    }
 
-   int index = result.exitCount++;
-   result.exits[index].direction = signal.direction;
-   result.exits[index].price = signal.price;
-   result.exits[index].byStop = signal.byStop;
-   result.exits[index].byChannel = !signal.byStop;
-   if(signal.byStop)
+   int index = bar.exitCount++;
+   bar.exits[index].direction = direction;
+   bar.exits[index].price = price;
+   bar.exits[index].byStop = byStop;
+   bar.exits[index].byChannel = !byStop;
+   if(byStop)
    {
       s.units--;
       s.reduced = true;
    }
    else
-   {
       s.units = 0;
-   }
 
-   result.exits[index].unitsLeft = s.units;
+   bar.exits[index].unitsLeft = s.units;
    if(s.units == 0)
    {
       s.dir = 0;
       s.isFailsafe = false;
       exitedThisBar = true;
+      exitedDirection = direction;
    }
+   return true;
 }
 
-void TurtleOHLCReplayExitPosition(State &s, const TurtleParams &p,
-                                  int i,
-                                  const double &o[],
-                                  const double &h[],
-                                  const double &l[],
-                                  double exHi, double exLo,
-                                  bool &exitedThisBar,
-                                  TurtleBar &result)
+void TurtleOHLCReplayApplyOpenExits(State &s,
+                                    double open,
+                                    double exHi, double exLo,
+                                    bool &stoppedAtOpen,
+                                    bool &exitedThisBar,
+                                    int &exitedDirection,
+                                    TurtleBar &bar)
 {
-   result.exitCount = 0;
-   TurtleOHLCExitSignal signal;
-   while(TurtleOHLCReplayResolvePositionExit(
-            s, i, o, h, l, exHi, exLo, p.tick, signal))
+   stoppedAtOpen = false;
+   if(s.dir == 0 || s.units <= 0) return;
+
+   int direction = s.dir;
+   double channel = direction > 0 ? exLo : exHi;
+   if(TurtleOHLCReplayOpenBeyondChannel(direction, open, channel))
    {
-      if(signal.ambiguous)
-      {
-         result.ambiguous = true;
+      TurtleOHLCReplayApplyExit(
+         s, direction, open, false,
+         exitedThisBar, exitedDirection, bar);
+      return;
+   }
+
+   while(s.dir != 0 && s.units > 0)
+   {
+      double stop = s.stop[s.units - 1];
+      if(!TurtleOHLCReplayOpenBeyondStop(s.dir, open, stop))
+         break;
+      stoppedAtOpen = true;
+      if(!TurtleOHLCReplayApplyExit(
+            s, s.dir, open, true,
+            exitedThisBar, exitedDirection, bar))
          return;
-      }
-      TurtleOHLCReplayApplyPositionExit(
-         s, signal, exitedThisBar, result);
-      if(result.ambiguous) return;
    }
 }
 
-void TurtleOHLCReplayResolveEntrySignal(
-   const TurtleParams &p, const TurtleOHLCBreakout &breakout,
-   bool skipS1, int i, const double &o[],
-   const double &h[], const double &low[],
-   int &direction, double &price, bool &failsafe)
-{
-   direction = 0;
-   price = 0.0;
-   failsafe = false;
-
-   if(p.system == SYSTEM_1)
-   {
-      if(breakout.direction != 0 && !skipS1)
-      {
-         direction = breakout.direction;
-         price = breakout.price;
-      }
-      else if(breakout.direction != 0 && skipS1)
-      {
-         double failsafeHigh = HH(h, i, FAILSAFE);
-         double failsafeLow = LL(low, i, FAILSAFE);
-         if(breakout.direction > 0 && h[i] > failsafeHigh)
-         {
-            direction = 1;
-            price = MathMax(o[i], failsafeHigh + p.tick);
-            failsafe = true;
-         }
-         else if(breakout.direction < 0 && low[i] < failsafeLow)
-         {
-            direction = -1;
-            price = MathMin(o[i], failsafeLow - p.tick);
-            failsafe = true;
-         }
-      }
-   }
-   else if(breakout.direction != 0)
-   {
-      direction = breakout.direction;
-      price = breakout.price;
-   }
-}
-
-void TurtleOHLCReplayOpenPosition(State &s, int direction, double price,
-                                  bool failsafe, double n,
-                                  TurtleBar &bar)
-{
-   s.dir = direction;
-   s.units = 1;
-   s.reduced = false;
-   s.isFailsafe = failsafe;
-   s.n = n;
-   s.lastFill = price;
-   s.stop[0] = price - direction * 2 * s.n;
-   bar.entryDir = direction;
-   bar.entryPx = price;
-   bar.entryFailsafe = failsafe;
-}
-
-void TurtleOHLCReplayEnterPosition(
-   State &s, const TurtleParams &p, const TurtleOHLCBreakout &breakout,
-   bool skipS1, bool exitedThisBar, double n,
-   int i, const double &o[], const double &h[], const double &low[],
-   TurtleBar &bar)
-{
-   if(exitedThisBar && breakout.direction != 0)
-   {
-      bar.ambiguous = true;
-      return;
-   }
-   if(s.dir != 0)
-      return;
-
-   int direction;
-   double price;
-   bool failsafe;
-   TurtleOHLCReplayResolveEntrySignal(
-      p, breakout, skipS1, i, o, h, low,
-      direction, price, failsafe);
-   if(direction != 0)
-      TurtleOHLCReplayOpenPosition(s, direction, price, failsafe, n, bar);
-}
-
-bool TurtleOHLCReplayResolveNextAdd(const State &s, int i,
-                                    const double &o[],
-                                    const double &h[],
-                                    const double &l[],
+bool TurtleOHLCReplayResolveNextAdd(const State &s,
+                                    double open, double high, double low,
                                     TurtleOHLCAddSignal &signal)
 {
    if(s.dir == 0 || s.reduced || s.units >= MAX_UNITS)
       return false;
 
    double level = s.lastFill + s.dir * 0.5 * s.n;
-   if(!(s.dir > 0 ? h[i] >= level : l[i] <= level))
+   if(!(s.dir > 0 ? high >= level : low <= level))
       return false;
 
    signal.direction = s.dir;
    signal.price = s.dir > 0
-                  ? MathMax(o[i], level)
-                  : MathMin(o[i], level);
+                  ? MathMax(open, level)
+                  : MathMin(open, level);
    return true;
 }
 
@@ -268,6 +180,12 @@ void TurtleOHLCReplayApplyAdd(State &s,
                               const TurtleOHLCAddSignal &signal,
                               TurtleBar &bar)
 {
+   if(bar.addCount >= TURTLE_MAX_DAILY_EVENTS)
+   {
+      Print("TurtleOHLCReplay: daily Add event capacity exceeded");
+      return;
+   }
+
    int index = bar.addCount++;
    bar.adds[index].direction = signal.direction;
    bar.adds[index].price = signal.price;
@@ -280,146 +198,330 @@ void TurtleOHLCReplayApplyAdd(State &s,
    bar.adds[index].units = s.units;
 }
 
-void TurtleOHLCReplayAddUnits(State &s, int i,
-                              const double &o[],
-                              const double &h[],
-                              const double &l[],
+void TurtleOHLCReplayAddUnits(State &s,
+                              double open, double high, double low,
                               TurtleBar &bar)
 {
    TurtleOHLCAddSignal signal;
-   while(TurtleOHLCReplayResolveNextAdd(s, i, o, h, l, signal))
+   while(TurtleOHLCReplayResolveNextAdd(
+            s, open, high, low, signal))
    {
-      if(bar.addCount >= MAX_UNITS)
+      if(bar.addCount >= TURTLE_MAX_DAILY_EVENTS)
       {
-         bar.ambiguous = true;
+         Print("TurtleOHLCReplay: daily Add event capacity exceeded");
          return;
       }
       TurtleOHLCReplayApplyAdd(s, signal, bar);
    }
 }
 
-bool TurtleOHLCReplayResolveStopAfterFill(
-   const State &s, int i, const double &h[], const double &l[],
-   bool newFill, TurtleOHLCExitSignal &signal)
+void TurtleOHLCReplayResolveTouchedExits(
+   State &s, const TurtleParams &p,
+   double open, double high, double low, double close,
+   double exHi, double exLo,
+   bool newlyFilled,
+   bool &exitedThisBar,
+   int &exitedDirection,
+   TurtleBar &bar)
 {
-   if(s.dir == 0 || !newFill) return false;
+   while(s.dir != 0 && s.units > 0)
+   {
+      double stop = s.stop[s.units - 1];
+      double channel = s.dir > 0 ? exLo : exHi;
+      bool stopHit = TurtleOHLCReplayStopTouched(
+         s.dir, low, high, stop);
+      bool channelHit = TurtleOHLCReplayChannelTouched(
+         s.dir, low, high, channel);
+      if(!stopHit && !channelHit) return;
+
+      if(stopHit && newlyFilled &&
+         !TurtleOHLCReplayCloseBeyondStop(s.dir, close, stop))
+      {
+         if(!channelHit)
+            bar.assumed = true;
+         stopHit = false;
+      }
+      if(!stopHit && !channelHit) return;
+
+      bool byStop = stopHit;
+      if(stopHit && channelHit)
+         byStop = MathAbs(open - stop) <= MathAbs(open - channel);
+
+      double price = byStop ? stop : channel - s.dir * p.tick;
+      if(!byStop)
+         price = s.dir > 0 ? MathMin(open, price) : MathMax(open, price);
+      if(!TurtleOHLCReplayApplyExit(
+            s, s.dir, price, byStop,
+            exitedThisBar, exitedDirection, bar))
+         return;
+   }
+}
+
+void TurtleOHLCReplayProcessExistingPosition(
+   State &s, const TurtleParams &p,
+   double open, double high, double low, double close,
+   double exHi, double exLo,
+   bool &exitedThisBar,
+   int &exitedDirection,
+   TurtleBar &bar)
+{
+   bool stoppedAtOpen = false;
+   TurtleOHLCReplayApplyOpenExits(
+      s, open, exHi, exLo, stoppedAtOpen,
+      exitedThisBar, exitedDirection, bar);
+   if(s.dir == 0) return;
 
    double stop = s.stop[s.units - 1];
-   bool stopHit = s.dir > 0 ? l[i] <= stop : h[i] >= stop;
-   if(!stopHit)
-      return false;
+   double channel = s.dir > 0 ? exLo : exHi;
+   bool stopHit =
+      TurtleOHLCReplayStopTouched(s.dir, low, high, stop);
+   bool channelHit =
+      TurtleOHLCReplayChannelTouched(s.dir, low, high, channel);
 
-   signal.direction = s.dir;
-   signal.price = stop;
-   signal.byStop = true;
-   signal.ambiguous = true;
-   return true;
-}
-
-void TurtleOHLCReplayCheckStopsAfterFill(State &s,
-                                         int i,
-                                         const double &h[],
-                                         const double &l[],
-                                         TurtleBar &bar)
-{
-   bool newFill = bar.entryDir != 0 || bar.addCount > 0;
-   TurtleOHLCExitSignal signal;
-   if(TurtleOHLCReplayResolveStopAfterFill(
-         s, i, h, l, newFill, signal))
-      bar.ambiguous = true;
-}
-
-void TurtleOHLCReplayProcessBar(State &s, const TurtleParams &p, int i,
-                                double n, const double &o[],
-                                const double &h[], const double &l[],
-                                TurtleBar &bar)
-{
-   TurtleOHLCBreakout breakout;
-   TurtleOHLCReplayResolveBreakout(p, i, o, h, l, bar, breakout);
-   if(breakout.ambiguous)
+   TurtleOHLCAddSignal addSignal;
+   bool addHit =
+      !stoppedAtOpen &&
+      TurtleOHLCReplayResolveNextAdd(
+         s, open, high, low, addSignal);
+   bool newlyFilled = false;
+   if(addHit)
    {
-      bar.ambiguous = true;
+      if(stopHit || channelHit)
+         bar.assumed = true;
+      TurtleOHLCReplayAddUnits(s, open, high, low, bar);
+      newlyFilled = true;
+   }
+
+   TurtleOHLCReplayResolveTouchedExits(
+      s, p, open, high, low, close, exHi, exLo,
+      newlyFilled, exitedThisBar, exitedDirection, bar);
+}
+
+void TurtleOHLCReplayOpenPosition(State &s,
+                                 int direction, double price,
+                                 bool failsafe, double n,
+                                 TurtleBar &bar)
+{
+   if(bar.entryCount >= TURTLE_MAX_DAILY_EVENTS)
+   {
+      Print("TurtleOHLCReplay: daily entry event capacity exceeded");
       return;
    }
 
+   s.dir = direction;
+   s.units = 1;
+   s.reduced = false;
+   s.isFailsafe = failsafe;
+   s.n = n;
+   s.lastFill = price;
+   s.stop[0] = price - direction * 2 * s.n;
+
+   int index = bar.entryCount++;
+   bar.entries[index].direction = direction;
+   bar.entries[index].price = price;
+   bar.entries[index].failsafe = failsafe;
+   bar.entryDir = direction;
+   bar.entryPx = price;
+   bar.entryFailsafe = failsafe;
+}
+
+void TurtleOHLCReplayResolveEntrySignal(
+   const TurtleParams &p, const TurtleOHLCBreakout &breakout,
+   bool skipS1,
+   double open, double high, double low,
+   double failsafeHi, double failsafeLo,
+   int &direction, double &price, bool &failsafe)
+{
+   direction = 0;
+   price = 0.0;
+   failsafe = false;
+   if(breakout.direction == 0 || breakout.bothSides)
+      return;
+
+   if(p.system != SYSTEM_1 || !skipS1)
+   {
+      direction = breakout.direction;
+      price = breakout.price;
+      return;
+   }
+
+   if(breakout.direction > 0 && high > failsafeHi)
+   {
+      direction = 1;
+      price = MathMax(open, failsafeHi + p.tick);
+      failsafe = true;
+   }
+   else if(breakout.direction < 0 && low < failsafeLo)
+   {
+      direction = -1;
+      price = MathMin(open, failsafeLo - p.tick);
+      failsafe = true;
+   }
+}
+
+void TurtleOHLCReplayProcessNewPosition(
+   State &s,
+   double open, double high, double low, double close,
+   bool &exitedThisBar,
+   int &exitedDirection,
+   TurtleBar &bar)
+{
+   TurtleOHLCReplayAddUnits(s, open, high, low, bar);
+   while(s.dir != 0 && s.units > 0)
+   {
+      double stop = s.stop[s.units - 1];
+      if(!TurtleOHLCReplayStopTouched(s.dir, low, high, stop))
+         return;
+      if(!TurtleOHLCReplayCloseBeyondStop(s.dir, close, stop))
+      {
+         bar.assumed = true;
+         return;
+      }
+      TurtleOHLCReplayApplyExit(
+         s, s.dir, stop, true,
+         exitedThisBar, exitedDirection, bar);
+   }
+}
+
+void TurtleOHLCReplayProcessVirtualEntry(
+   VirtualState &virtualState,
+   const TurtleOHLCBreakout &breakout,
+   double n,
+   double high, double low, double close,
+   TurtleBar &bar)
+{
+   if(breakout.direction == 0 || breakout.bothSides)
+      return;
+
+   TurtleVirtualOpen(
+      virtualState, breakout.direction, breakout.price, n);
+   if(!TurtleVirtualEntryStopHit(virtualState, high, low))
+      return;
+
+   if(TurtleOHLCReplayCloseBeyondStop(
+         virtualState.dir, close, virtualState.stop))
+   {
+      bool won = virtualState.dir *
+                 (virtualState.stop - virtualState.entry) > 0.0;
+      TurtleVirtualRecordClose(virtualState, won);
+   }
+   else
+      bar.assumed = true;
+}
+
+void TurtleOHLCReplayProcessBar(
+   State &s, const TurtleParams &p, double n,
+   double open, double high, double low, double close,
+   double enHi, double enLo, double exHi, double exLo,
+   double failsafeHi, double failsafeLo,
+   TurtleBar &bar)
+{
+   TurtleOHLCBreakout breakout;
+   TurtleOHLCReplayResolveBreakout(
+      p, open, high, low, enHi, enLo, breakout);
+
+   bool exitedThisBar = false;
+   int exitedDirection = 0;
+   TurtleOHLCReplayProcessExistingPosition(
+      s, p, open, high, low, close, exHi, exLo,
+      exitedThisBar, exitedDirection, bar);
+
+   bool virtualWasActive = p.system == SYSTEM_1 && s.virt.active;
+   bool virtualClosed = false;
+   int closedVirtualDirection = 0;
    bool skipS1 = false;
    if(p.system == SYSTEM_1)
    {
       bool virtualWon = false;
-      bool virtualAmbiguous = false;
-      bool virtualClosed = TurtleVirtualResolveExit(
-            s.virt, p, bar.exHi, bar.exLo,
-            o[i], h[i], l[i], virtualWon, virtualAmbiguous);
-      if(virtualAmbiguous ||
-         (virtualClosed && breakout.direction != 0))
+      if(virtualWasActive)
       {
-         bar.ambiguous = true;
-         return;
+         closedVirtualDirection = s.virt.dir;
+         virtualClosed = TurtleVirtualResolveExit(
+            s.virt, p, exHi, exLo,
+            open, high, low, virtualWon);
+         if(virtualClosed)
+            TurtleVirtualRecordClose(s.virt, virtualWon);
       }
-      if(virtualClosed)
-         TurtleVirtualRecordClose(s.virt, virtualWon);
       skipS1 = TurtleVirtualShouldSkipBreakout(s.virt);
+   }
 
-      if(!s.virt.active && breakout.direction != 0)
+   if(s.dir == 0 && breakout.bothSides)
+      bar.assumed = true;
+
+   if(s.dir == 0 && breakout.direction != 0)
+   {
+      bool sameDirectionExit =
+         exitedThisBar && breakout.direction == exitedDirection;
+      if(!sameDirectionExit)
       {
-         TurtleVirtualOpen(
-            s.virt, breakout.direction, breakout.price, n);
-         if(TurtleVirtualEntryStopHit(s.virt, h[i], l[i]))
+         int direction;
+         double price;
+         bool failsafe;
+         TurtleOHLCReplayResolveEntrySignal(
+            p, breakout, skipS1,
+            open, high, low,
+            failsafeHi, failsafeLo,
+            direction, price, failsafe);
+         if(direction != 0)
          {
-            bar.ambiguous = true;
-            return;
+            TurtleOHLCReplayOpenPosition(
+               s, direction, price, failsafe, n, bar);
+            TurtleOHLCReplayProcessNewPosition(
+               s, open, high, low, close,
+               exitedThisBar, exitedDirection, bar);
          }
       }
    }
 
-   bool exitedThisBar = false;
-   TurtleOHLCReplayExitPosition(
-      s, p, i, o, h, l, bar.exHi, bar.exLo,
-      exitedThisBar, bar);
-   if(bar.ambiguous) return;
-   TurtleOHLCReplayEnterPosition(
-      s, p, breakout, skipS1, exitedThisBar, n, i, o, h, l, bar);
-   if(bar.ambiguous) return;
-   TurtleOHLCReplayAddUnits(s, i, o, h, l, bar);
-   if(bar.ambiguous) return;
+   if(p.system == SYSTEM_1)
+   {
+      bool openVirtual =
+         !virtualWasActive ||
+         (virtualClosed &&
+          breakout.direction != 0 &&
+          !breakout.bothSides &&
+          breakout.direction == -closedVirtualDirection);
+      if(openVirtual)
+      {
+         TurtleOHLCReplayProcessVirtualEntry(
+            s.virt, breakout, n, high, low, close, bar);
+      }
+   }
+}
 
-   TurtleOHLCReplayCheckStopsAfterFill(s, i, h, l, bar);
+void TurtleOHLCReplayStepWithLevels(
+   State &s, const TurtleParams &p, int i, double n,
+   const double &o[], const double &h[],
+   const double &l[], const double &c[],
+   double enHi, double enLo, double exHi, double exLo,
+   double failsafeHi, double failsafeLo,
+   TurtleBar &bar)
+{
+   ZeroMemory(bar);
+   bar.enHi = enHi;
+   bar.enLo = enLo;
+   bar.exHi = exHi;
+   bar.exLo = exLo;
+   TurtleOHLCReplayProcessBar(
+      s, p, n, o[i], h[i], l[i], c[i],
+      enHi, enLo, exHi, exLo,
+      failsafeHi, failsafeLo, bar);
 }
 
 void TurtleOHLCReplayStep(State &s, const TurtleParams &p, int i,
                           double n, const double &o[],
                           const double &h[], const double &l[],
-                          bool pauseOnAmbiguous,
+                          const double &c[],
                           TurtleBar &bar)
 {
    ZeroMemory(bar);
    TurtleOHLCReplayCalculateChannels(p, i, h, l, bar);
-   if(s.replayPaused)
-   {
-      bar.replayPaused = true;
-      return;
-   }
-
-   State nextState;
-   nextState = s;
-   TurtleBar nextBar;
-   nextBar = bar;
-   TurtleOHLCReplayProcessBar(
-      nextState, p, i, n, o, h, l, nextBar);
-   if(nextBar.ambiguous)
-   {
-      bar.ambiguous = true;
-      if(pauseOnAmbiguous)
-      {
-         s.replayPaused = true;
-         s.replayPauseIndex = i;
-         bar.replayPaused = true;
-      }
-      return;
-   }
-
-   s = nextState;
-   bar = nextBar;
+   double failsafeHi = HH(h, i, FAILSAFE);
+   double failsafeLo = LL(l, i, FAILSAFE);
+   TurtleOHLCReplayStepWithLevels(
+      s, p, i, n, o, h, l, c,
+      bar.enHi, bar.enLo, bar.exHi, bar.exLo,
+      failsafeHi, failsafeLo, bar);
 }
 
 #endif

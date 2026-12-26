@@ -12,8 +12,6 @@ void OnStart()
          state.units == 0 &&
          !state.reduced &&
          !state.isFailsafe &&
-         !state.replayPaused &&
-         state.replayPauseIndex == 0 &&
          state.n == 0.0 &&
          state.lastFill == 0.0);
 
@@ -31,8 +29,8 @@ void OnStart()
          bar.entryDir == 0 &&
          bar.addCount == 0 &&
          bar.exitCount == 0 &&
-         !bar.ambiguous &&
-         !bar.replayPaused);
+         !bar.assumed &&
+         bar.entryCount == 0);
 
    PrintFormat("TestTurtleState: %d passed, %d failed",
                g_passed, g_failed);

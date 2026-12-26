@@ -3,38 +3,15 @@
 
 #include <Turtle\Adapter\IndicatorPresentation.mqh>
 #include <Turtle\Adapter\DrawingRegistry.mqh>
-#include <Turtle\Adapter\DrawingObject.mqh>
-#include <Turtle\Adapter\DrawingLayout.mqh>
+#include <MT5DrawingEngine\Lifecycle\DrawingLifecycle.mqh>
 
 bool g_turtleDrawingEnabled = true;
 bool g_turtleDrawingAddLabelsEnabled = true;
 
 bool TurtleDrawingManagerDeleteRegisteredObjects()
 {
-   bool complete = true;
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(TurtleDrawingObjectDelete(g_turtleDrawingLabels[i].key))
-         TurtleDrawingRegistryMarkRendered(
-            g_turtleDrawingLabels[i].key, false);
-      else
-         complete = false;
-   }
-   TurtleDrawingObjectDeleteAll();
-   complete = true;
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(TurtleDrawingObjectExists(g_turtleDrawingLabels[i].key))
-      {
-         complete = false;
-         TurtleDrawingRegistryMarkRendered(
-            g_turtleDrawingLabels[i].key, true);
-      }
-      else
-         TurtleDrawingRegistryMarkRendered(
-            g_turtleDrawingLabels[i].key, false);
-   }
-   return complete;
+   return MT5DrawingLifecycleDeleteAllObjects(
+      TURTLE_DRAWING_OBJECT_PREFIX);
 }
 
 void TurtleDrawingManagerSetOptions(
@@ -50,13 +27,7 @@ void TurtleDrawingManagerSetOptions(
    g_turtleDrawingAddLabelsEnabled = showAddLabels;
    if(wasEnabled && !showLabels)
    {
-      if(TurtleDrawingManagerDeleteRegisteredObjects())
-      {
-         TurtleDrawingRegistryResetCreatedObjectCount();
-         TurtleDrawingRegistryMarkClean();
-      }
-      else
-         TurtleDrawingRegistryMarkAllDirty();
+      TurtleDrawingManagerDeleteRegisteredObjects();
       return;
    }
    if(showLabels)
@@ -86,9 +57,11 @@ void TurtleDrawingManagerLayout(
    if(!g_turtleDrawingEnabled)
    {
       bool hasRenderedLabels = false;
-      for(int i = 0; i < g_turtleDrawingLabelCount; i++)
+      int count = TurtleDrawingRegistryCount();
+      for(int i = 0; i < count; i++)
       {
-         if(g_turtleDrawingLabels[i].rendered)
+         TurtleDrawingLabel label;
+         if(TurtleDrawingRegistryGet(i, label) && label.rendered)
          {
             hasRenderedLabels = true;
             break;
@@ -99,126 +72,33 @@ void TurtleDrawingManagerLayout(
          TurtleDrawingRegistryMarkClean();
          return;
       }
-      if(TurtleDrawingManagerDeleteRegisteredObjects())
-      {
-         TurtleDrawingRegistryResetCreatedObjectCount();
-         TurtleDrawingRegistryMarkClean();
-      }
-      else
-         TurtleDrawingRegistryMarkAllDirty();
-      return;
-   }
-   if(g_turtleDrawingLabelCount == 0)
-   {
-      TurtleDrawingRegistryMarkClean();
+      TurtleDrawingManagerDeleteRegisteredObjects();
       return;
    }
 
-   TurtleDrawingPlacement placements[];
-   if(!TurtleDrawingLayoutCompute(
-      g_turtleDrawingLabels,
-      g_turtleDrawingLabelCount,
-      TURTLE_DRAWING_FONT_NAME,
+   MT5DrawingLifecycleRefresh(
+      TURTLE_DRAWING_OBJECT_PREFIX,
       fontSize,
       labelGapPx,
-      g_turtleDrawingAddLabelsEnabled,
-      placements))
-      return;
-
-   bool layoutSucceeded = true;
-   string removedKeys[];
-   int removedCount = 0;
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(!g_turtleDrawingLabels[i].active)
-      {
-         bool deleted =
-            TurtleDrawingObjectDelete(g_turtleDrawingLabels[i].key);
-         if(!deleted)
-         {
-            layoutSucceeded = false;
-            continue;
-         }
-         TurtleDrawingRegistryMarkRendered(
-            g_turtleDrawingLabels[i].key, false);
-         int newSize = removedCount + 1;
-         if(ArrayResize(removedKeys, newSize) != newSize)
-         {
-            Print("DrawingManager: unable to allocate removed label keys");
-            layoutSucceeded = false;
-            continue;
-         }
-         removedKeys[removedCount++] = g_turtleDrawingLabels[i].key;
-         continue;
-      }
-
-      if((g_turtleDrawingLabels[i].isAdd &&
-          !g_turtleDrawingAddLabelsEnabled) ||
-         !placements[i].valid)
-      {
-         bool deleted =
-            TurtleDrawingObjectDelete(g_turtleDrawingLabels[i].key);
-         if(deleted)
-            TurtleDrawingRegistryMarkRendered(
-               g_turtleDrawingLabels[i].key, false);
-         else
-            layoutSucceeded = false;
-         continue;
-      }
-
-      bool created = false;
-      bool updated = TurtleDrawingObjectUpsert(
-         g_turtleDrawingLabels[i].key,
-         placements[i].time,
-         placements[i].price,
-         g_turtleDrawingLabels[i].text,
-         g_turtleDrawingLabels[i].clr,
-         placements[i].anchor,
-         fontSize,
-         created);
-      if(!updated) layoutSucceeded = false;
-      if(created)
-         TurtleDrawingRegistryMarkObjectCreated();
-      if(updated)
-         TurtleDrawingRegistryMarkRendered(
-            g_turtleDrawingLabels[i].key, true);
-   }
-   for(int i = 0; i < removedCount; i++)
-      TurtleDrawingRegistryRemove(removedKeys[i]);
-   if(layoutSucceeded)
-      TurtleDrawingRegistryMarkClean();
-   else
-      TurtleDrawingRegistryMarkAllDirty();
+      !g_turtleDrawingAddLabelsEnabled,
+      TURTLE_DRAWING_TAG_ADD);
 }
 
 void TurtleDrawingManagerPrune(datetime oldestTime)
 {
-   string expiredKeys[];
-   int expiredCount =
-      TurtleDrawingRegistryExpiredKeys(oldestTime, expiredKeys);
-   for(int i = 0; i < expiredCount; i++)
-   {
-      TurtleDrawingRegistryDeactivate(expiredKeys[i]);
-      if(TurtleDrawingObjectDelete(expiredKeys[i]))
-         TurtleDrawingRegistryRemove(expiredKeys[i]);
-   }
+   MT5DrawingLifecyclePrune(
+      TURTLE_DRAWING_OBJECT_PREFIX, oldestTime);
 }
 
 void TurtleDrawingManagerRemove(const string key)
 {
-   TurtleDrawingRegistryDeactivate(key);
-   if(TurtleDrawingObjectDelete(key))
-      TurtleDrawingRegistryRemove(key);
-   else
-      TurtleDrawingRegistryMarkAllDirty();
+   MT5DrawingLifecycleRemove(
+      TURTLE_DRAWING_OBJECT_PREFIX, key);
 }
 
 void TurtleDrawingManagerClear()
 {
-   if(TurtleDrawingManagerDeleteRegisteredObjects())
-      TurtleDrawingRegistryClear();
-   else
-      TurtleDrawingRegistryMarkAllDirty();
+   MT5DrawingLifecycleClear(TURTLE_DRAWING_OBJECT_PREFIX);
 }
 
 bool TurtleDrawingManagerIsDirty()

@@ -86,7 +86,7 @@
 #property indicator_type19 DRAW_ARROW
 #property indicator_color19 C'255,152,0'
 #property indicator_width19 2
-#property indicator_label20 "OHLC Ambiguous"
+#property indicator_label20 "OHLC Assumption"
 #property indicator_type20 DRAW_ARROW
 #property indicator_color20 C'255,69,0'
 #property indicator_width20 3
@@ -95,11 +95,11 @@
 #include <Turtle\Adapter\IndicatorBuffers.mqh>
 #include <Turtle\Adapter\DrawingManager.mqh>
 #include <Turtle\Adapter\IndicatorReplay.mqh>
+#include <Turtle\Adapter\IndicatorH1Replay.mqh>
 
 input ENUM_TURTLE InpSystem = SYSTEM_1;
 input double InpRiskPercent = 1.0;
 input bool InpAlerts = true;
-input bool InpPauseOnAmbiguousOHLC = false;
 input bool InpShowLabels = true;
 input bool InpShowAddLabels = true;
 input int InpLabelLookback = 300;
@@ -111,16 +111,159 @@ double BuyA[], SellA[], AddBuyA[], AddSellA[], ExitA[], NBuf[];
 double EntryMid[];
 double AddBuy2A[], AddSell2A[], AddBuy3A[], AddSell3A[];
 double Exit2A[], Exit3A[], Exit4A[];
-double AmbiguousA[];
+double AssumedA[];
+
+struct TurtleReplayCheckpoint
+{
+   State beforeBar;
+};
+
+struct TurtleReplayOutputCounts
+{
+   int  entryCount;
+   int  addCount;
+   int  exitCount;
+   bool assumed;
+};
 
 State g_state;
 TurtleParams g_params;
 int g_next = 1;
 int g_replayStartIndex = 1;
+datetime g_h1PendingTimes[];
+TurtleReplayCheckpoint g_replayCheckpoints[];
+TurtleReplayOutputCounts g_replayOutputCounts[];
 string g_barReason = "Chưa có sự kiện";
 string g_lastKey = "";
 string g_alerted = "";
 datetime g_alertBar = 0;
+
+void TurtleIndicatorMarkH1Pending(datetime d1Time)
+{
+   for(int i = 0; i < ArraySize(g_h1PendingTimes); i++)
+      if(g_h1PendingTimes[i] == d1Time)
+         return;
+
+   int count = ArraySize(g_h1PendingTimes);
+   if(ArrayResize(g_h1PendingTimes, count + 1) != count + 1)
+   {
+      Print("Turtle: unable to track pending H1 replay date");
+      return;
+   }
+   g_h1PendingTimes[count] = d1Time;
+}
+
+bool TurtleIndicatorHasReadyPendingH1()
+{
+   if(ArraySize(g_h1PendingTimes) == 0)
+      return false;
+   return TurtleIndicatorH1ReplayIsReady();
+}
+
+int TurtleIndicatorFirstReadyPendingIndex(
+   const datetime &time[],
+   int rates_total)
+{
+   if(!TurtleIndicatorHasReadyPendingH1())
+      return -1;
+
+   int earliest = rates_total;
+   for(int pending = 0;
+       pending < ArraySize(g_h1PendingTimes);
+       pending++)
+   {
+      for(int i = g_replayStartIndex; i < rates_total - 1; i++)
+      {
+         if(time[i] == g_h1PendingTimes[pending])
+         {
+            earliest = MathMin(earliest, i);
+            break;
+         }
+      }
+   }
+   return earliest < rates_total ? earliest : -1;
+}
+
+void TurtleIndicatorStoreOutputCounts(int i, const TurtleBar &bar)
+{
+   g_replayOutputCounts[i].entryCount = bar.entryCount;
+   g_replayOutputCounts[i].addCount = bar.addCount;
+   g_replayOutputCounts[i].exitCount = bar.exitCount;
+   g_replayOutputCounts[i].assumed = bar.assumed;
+}
+
+void TurtleIndicatorRemoveReplayLabelsFrom(
+   int start,
+   int rates_total,
+   const datetime &time[])
+{
+   int end = MathMin(rates_total, ArraySize(g_replayOutputCounts));
+   for(int i = start; i < end; i++)
+   {
+      TurtleReplayOutputCounts counts;
+      counts = g_replayOutputCounts[i];
+      if(counts.assumed)
+         TurtleDrawingManagerRemove(
+            TurtleIndicatorReplayEventKey(time[i], "ASSUMED", 0));
+      for(int event = 0; event < counts.entryCount; event++)
+         TurtleDrawingManagerRemove(
+            TurtleIndicatorReplayEventKey(time[i], "ENTRY", event));
+      for(int event = 0; event < counts.addCount; event++)
+         TurtleDrawingManagerRemove(
+            TurtleIndicatorReplayEventKey(time[i], "ADD", event));
+      for(int event = 0; event < counts.exitCount; event++)
+         TurtleDrawingManagerRemove(
+            TurtleIndicatorReplayEventKey(time[i], "EXIT", event));
+   }
+}
+
+void TurtleIndicatorReplayD1WithH1(
+   State &state,
+   const TurtleParams &params,
+   int i,
+   const datetime &time[],
+   const double &open[],
+   const double &high[],
+   const double &low[],
+   const double &close[],
+   const double &n[],
+   string &barReason,
+   TurtleBar &resultBar,
+   TurtleIndicatorPresentation &presentation)
+{
+   State stateBefore;
+   stateBefore = state;
+   State d1State;
+   d1State = stateBefore;
+   TurtleBar d1Bar;
+   TurtleIndicatorReplayStepD1(
+      d1State, params, i, open, high, low, close, n, d1Bar);
+
+   if(d1Bar.assumed && _Period == PERIOD_D1)
+   {
+      State h1State;
+      h1State = stateBefore;
+      TurtleBar h1Bar;
+      int h1Result = TurtleIndicatorH1Replay(
+         stateBefore, h1State, params, time[i],
+         high[i], low[i], n[i - 1],
+         HH(high, i, FAILSAFE), LL(low, i, FAILSAFE),
+         d1Bar, h1Bar);
+      if(h1Result == TURTLE_H1_REPLAY_USED)
+      {
+         d1State = h1State;
+         d1Bar = h1Bar;
+      }
+      else if(h1Result == TURTLE_H1_REPLAY_PENDING)
+         TurtleIndicatorMarkH1Pending(time[i]);
+   }
+
+   state = d1State;
+   resultBar = d1Bar;
+   TurtleIndicatorReplayBuildPresentation(
+      state, params, i, time, high, low, close, n,
+      d1Bar, barReason, presentation);
+}
 
 void OnChartEvent(const int id,
                   const long &lparam,
@@ -157,7 +300,7 @@ int OnInit()
    SetIndexBuffer(16, Exit2A);
    SetIndexBuffer(17, Exit3A);
    SetIndexBuffer(18, Exit4A);
-   SetIndexBuffer(19, AmbiguousA);
+   SetIndexBuffer(19, AssumedA);
    TurtleIndicatorBuffersConfigurePlots();
 
    IndicatorSetString(
@@ -190,7 +333,19 @@ int OnCalculate(const int rates_total,
    ArraySetAsSeries(low, false);
    ArraySetAsSeries(close, false);
 
+   int h1ReplayIndex =
+      prev_calculated == 0
+      ? -1
+      : TurtleIndicatorFirstReadyPendingIndex(time, rates_total);
    bool first = prev_calculated == 0;
+   bool h1Replay = h1ReplayIndex >= 0;
+   if(ArrayResize(g_replayCheckpoints, rates_total) != rates_total ||
+      ArrayResize(g_replayOutputCounts, rates_total) != rates_total)
+   {
+      Print("Turtle: unable to allocate replay checkpoints");
+      return 0;
+   }
+
    if(first)
    {
       TurtleDrawingManagerClear();
@@ -198,7 +353,16 @@ int OnCalculate(const int rates_total,
       g_replayStartIndex = MathMax(1, FAILSAFE);
       g_next = g_replayStartIndex;
       g_barReason = "Chưa có sự kiện";
+      ArrayResize(g_h1PendingTimes, 0);
       NBuf[0] = EMPTY_VALUE;
+   }
+   else if(h1Replay)
+   {
+      TurtleIndicatorRemoveReplayLabelsFrom(
+         h1ReplayIndex, rates_total, time);
+      g_state = g_replayCheckpoints[h1ReplayIndex].beforeBar;
+      g_next = h1ReplayIndex;
+      ArrayResize(g_h1PendingTimes, 0);
    }
    TurtleDrawingManagerSetOptions(
       InpShowLabels, InpShowAddLabels);
@@ -221,23 +385,25 @@ int OnCalculate(const int rates_total,
             EnHi, EnLo, ExHi, ExLo, StopLine,
             BuyA, SellA, AddBuyA, AddSellA, ExitA,
             AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-            Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
+            Exit2A, Exit3A, Exit4A, AssumedA, NBuf, EntryMid);
       }
    }
 
    while(g_next < rates_total - 1)
    {
-      TurtleIndicatorReplayOHLC(
+      g_replayCheckpoints[g_next].beforeBar = g_state;
+      TurtleBar replayBar;
+      TurtleIndicatorReplayD1WithH1(
          g_state, g_params, g_next,
          time, open, high, low, close,
-         NBuf, g_barReason, InpPauseOnAmbiguousOHLC,
-         presentation);
+         NBuf, g_barReason, replayBar, presentation);
+      TurtleIndicatorStoreOutputCounts(g_next, replayBar);
       TurtleIndicatorBuffersMap(
          g_next, presentation,
          EnHi, EnLo, ExHi, ExLo, StopLine,
          BuyA, SellA, AddBuyA, AddSellA, ExitA,
          AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-         Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
+         Exit2A, Exit3A, Exit4A, AssumedA, NBuf, EntryMid);
       bool inLookback =
          InpLabelLookback <= 0 ||
          g_next >= rates_total - InpLabelLookback;
@@ -248,17 +414,18 @@ int OnCalculate(const int rates_total,
 
    int last = rates_total - 1;
    State live = g_state;
+   TurtleBar liveBar;
    TurtleIndicatorReplayOHLC(
       live, g_params, last,
       time, open, high, low, close,
-      NBuf, g_barReason, InpPauseOnAmbiguousOHLC,
-      presentation);
+      NBuf, g_barReason, liveBar, presentation);
+   TurtleIndicatorStoreOutputCounts(last, liveBar);
    TurtleIndicatorBuffersMap(
       last, presentation,
       EnHi, EnLo, ExHi, ExLo, StopLine,
       BuyA, SellA, AddBuyA, AddSellA, ExitA,
       AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-      Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
+      Exit2A, Exit3A, Exit4A, AssumedA, NBuf, EntryMid);
    TurtleDrawingManagerApplyPresentation(presentation);
 
    if(InpLabelLookback > 0)
@@ -266,7 +433,7 @@ int OnCalculate(const int rates_total,
          time[MathMax(0, last - InpLabelLookback + 1)]);
 
    TurtlePresentationReset(presentation);
-   if(InpShowLabels && !live.replayPaused)
+   if(InpShowLabels)
    {
       string channelName =
          InpSystem == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D";
@@ -305,10 +472,7 @@ int OnCalculate(const int rates_total,
       live.dir > 0 ? "LONG" :
       (live.dir < 0 ? "SHORT" : "FLAT");
    string stateSummary =
-      live.replayPaused
-      ? "REPLAY PAUSED | last " + side + " " +
-        IntegerToString(live.units) + " Unit"
-      : side + " " + IntegerToString(live.units) + " Unit";
+      side + " " + IntegerToString(live.units) + " Unit";
    string info = StringFormat(
       "Turtle S%d | %s | N=%s | 1 Unit=%.2f lot | Lbl=%d",
       (int)InpSystem, stateSummary,
@@ -318,20 +482,9 @@ int OnCalculate(const int rates_total,
          AccountInfoDouble(ACCOUNT_EQUITY),
          InpRiskPercent),
       TurtleDrawingManagerCreatedObjectCount());
-   info += "\nVisualization: OHLC-only, không xác nhận fill";
-   if(live.replayPaused)
-   {
-      string pauseDate = "unknown";
-      if(live.replayPauseIndex >= 0 &&
-         live.replayPauseIndex < rates_total)
-         pauseDate = TimeToString(
-            time[live.replayPauseIndex], TIME_DATE);
-      info += "\nReplay dừng do OHLC mơ hồ tại " + pauseDate +
-              "; state cuối chỉ là state trước nến này.";
-   }
-   else
-      info += "\n" + g_barReason;
-   if(live.dir != 0 && !live.replayPaused)
+   info += "\nVisualization: OHLC D1; H1 dùng khi dữ liệu đồng bộ";
+   info += "\n" + g_barReason;
+   if(live.dir != 0)
       info += " | STP=" +
               DoubleToString(live.stop[live.units - 1], _Digits);
    if(_Period != PERIOD_D1)
@@ -346,6 +499,7 @@ int OnCalculate(const int rates_total,
    }
    if(InpAlerts &&
       !first &&
+      !h1Replay &&
       key != g_lastKey &&
       StringFind(g_alerted, "|" + key + "|") < 0)
    {

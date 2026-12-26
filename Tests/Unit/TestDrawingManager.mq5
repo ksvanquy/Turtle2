@@ -18,24 +18,28 @@ void OnStart()
    Check("TC035_indicator_short_color",
          TurtlePresentationDirColor(-1) == TURTLE_CLR_SHORT);
 
-   int labelIndex = g_turtleDrawingLabelCount;
+   int labelIndex = TurtleDrawingRegistryCount();
    datetime firstTime = (datetime)100;
    datetime updatedTime = (datetime)200;
    TurtleDrawingRegistryUpsert(
       "renderer_dedupe", firstTime, 10.0, true, "ENTRY", clrGreen);
    TurtleDrawingRegistryUpsert(
       "renderer_dedupe", updatedTime, 11.0, false, "UPDATED", clrRed);
+   TurtleDrawingLabel deduplicatedLabel;
+   bool foundDeduplicatedLabel =
+      TurtleDrawingRegistryGet(labelIndex, deduplicatedLabel);
    Check("TC241_renderer_updates_duplicate_label_key",
-         g_turtleDrawingLabelCount == labelIndex + 1 &&
-         g_turtleDrawingLabels[labelIndex].anchorTime == updatedTime &&
-         g_turtleDrawingLabels[labelIndex].anchorPrice == 11.0 &&
-         !g_turtleDrawingLabels[labelIndex].below &&
-         g_turtleDrawingLabels[labelIndex].text == "UPDATED" &&
-         g_turtleDrawingLabels[labelIndex].clr == clrRed);
+         TurtleDrawingRegistryCount() == labelIndex + 1 &&
+         foundDeduplicatedLabel &&
+         deduplicatedLabel.anchorTime == updatedTime &&
+         deduplicatedLabel.anchorPrice == 11.0 &&
+         !deduplicatedLabel.below &&
+         deduplicatedLabel.text == "UPDATED" &&
+         deduplicatedLabel.clr == clrRed);
 
    Check("TC242_renderer_places_labels_above_or_below_event",
-         TurtleDrawingLayoutVerticalPosition(100, true, 10, 5) > 100 &&
-         TurtleDrawingLayoutVerticalPosition(100, false, 10, 5) < 100);
+         MT5DrawingLayoutVerticalPosition(100, true, 10, 5) > 100 &&
+         MT5DrawingLayoutVerticalPosition(100, false, 10, 5) < 100);
 
    double boxLeft[], boxRight[], boxTop[], boxBottom[];
    ArrayResize(boxLeft, 1);
@@ -47,48 +51,107 @@ void OnStart()
    boxTop[0] = 30;
    boxBottom[0] = 45;
    Check("TC258_layout_detects_overlapping_boxes",
-         TurtleDrawingLayoutHasCollision(
+         MT5DrawingLayoutHasCollision(
             25, 35, 10, 8,
             boxLeft, boxRight, boxTop, boxBottom, 1) &&
-         !TurtleDrawingLayoutHasCollision(
+         !MT5DrawingLayoutHasCollision(
             45, 50, 10, 8,
             boxLeft, boxRight, boxTop, boxBottom, 1));
 
-   TurtleDrawingLabel invalidLabel[];
-   TurtleDrawingPlacement invalidPlacement[];
-   ArrayResize(invalidLabel, 1);
-   invalidLabel[0].key = "invalid_placement";
-   invalidLabel[0].anchorTime = (datetime)0;
-   invalidLabel[0].anchorPrice = EMPTY_VALUE;
-   invalidLabel[0].below = false;
-   invalidLabel[0].text = "INVALID";
-   invalidLabel[0].clr = clrGray;
-   invalidLabel[0].isAdd = false;
-   invalidLabel[0].rendered = false;
-   invalidLabel[0].active = true;
-   bool layoutComputed = TurtleDrawingLayoutCompute(
-      invalidLabel, 1, TURTLE_DRAWING_FONT_NAME, 8, 6, true,
-      invalidPlacement);
+   MT5DrawingRecord invalidRecord[];
+   MT5DrawingPlacement invalidPlacement[];
+   ArrayResize(invalidRecord, 1);
+   ZeroMemory(invalidRecord[0]);
+   MT5DrawingRequestInit(
+      invalidRecord[0].request, "invalid_placement", MT5_DRAWING_TEXT);
+   invalidRecord[0].request.time1 = (datetime)0;
+   invalidRecord[0].request.price1 = EMPTY_VALUE;
+   invalidRecord[0].request.text = "INVALID";
+   invalidRecord[0].active = true;
+   bool layoutComputed = MT5DrawingLayoutCompute(
+      invalidRecord, 1, 8, 6, invalidPlacement);
    Check("TC259_layout_marks_invalid_anchors_unrenderable",
          layoutComputed && !invalidPlacement[0].valid);
 
    string objectKey = "object_upsert";
    string objectName = TURTLE_DRAWING_OBJECT_PREFIX + objectKey;
+   MT5DrawingRequest textRequest;
+   MT5DrawingRequestInit(textRequest, objectKey, MT5_DRAWING_TEXT);
+   textRequest.time1 = (datetime)175;
+   textRequest.price1 = 10.0;
+   textRequest.text = "FIRST";
+   textRequest.clr = clrGreen;
+   textRequest.fontSize = 8;
+   textRequest.fontName = TURTLE_DRAWING_FONT_NAME;
+   MT5DrawingPlacement textPlacement;
+   textPlacement.key = objectKey;
+   textPlacement.valid = true;
+   textPlacement.time = textRequest.time1;
+   textPlacement.price = textRequest.price1;
+   textPlacement.anchor = ANCHOR_LEFT;
    bool created = false;
-   bool objectUpdated = TurtleDrawingObjectUpsert(
-      objectKey, (datetime)175, 10.0, "FIRST", clrGreen,
-      ANCHOR_LEFT, 8, created);
+   bool objectUpdated = MT5DrawingObjectUpsert(
+      TURTLE_DRAWING_OBJECT_PREFIX, textRequest,
+      textPlacement, created);
    Check("TC252_drawing_object_creates_chart_label",
          objectUpdated && created && ObjectFind(0, objectName) >= 0);
-   objectUpdated = TurtleDrawingObjectUpsert(
-      objectKey, (datetime)175, 10.0, "SECOND", clrRed,
-      ANCHOR_LEFT, 9, created);
+   textRequest.text = "SECOND";
+   textRequest.clr = clrRed;
+   textRequest.fontSize = 9;
+   objectUpdated = MT5DrawingObjectUpsert(
+      TURTLE_DRAWING_OBJECT_PREFIX, textRequest,
+      textPlacement, created);
    Check("TC253_drawing_object_updates_existing_label",
          objectUpdated && !created &&
          ObjectGetString(0, objectName, OBJPROP_TEXT) == "SECOND");
-   TurtleDrawingObjectDelete(objectKey);
+   MT5DrawingObjectDelete(TURTLE_DRAWING_OBJECT_PREFIX, objectKey);
    Check("TC254_drawing_object_deletes_chart_label",
          ObjectFind(0, objectName) < 0);
+
+   MT5DrawingRequest genericRequest;
+   MT5DrawingPlacement genericPlacement;
+   ZeroMemory(genericRequest);
+   genericRequest.key = "generic_line";
+   genericRequest.kind = MT5_DRAWING_LINE;
+   genericRequest.time1 = (datetime)175;
+   genericRequest.price1 = 10.0;
+   genericRequest.time2 = (datetime)180;
+   genericRequest.price2 = 11.0;
+   genericRequest.clr = clrBlue;
+   genericRequest.style = STYLE_SOLID;
+   genericRequest.width = 1;
+   genericPlacement.key = genericRequest.key;
+   genericPlacement.valid = true;
+   genericPlacement.time = genericRequest.time1;
+   genericPlacement.price = genericRequest.price1;
+   genericPlacement.anchor = ANCHOR_LEFT;
+   string genericPrefix = "MT5DE_TEST_";
+   bool genericCreated = false;
+   bool genericUpdated = MT5DrawingObjectUpsert(
+      genericPrefix, genericRequest, genericPlacement, genericCreated);
+   Check("TC272_engine_creates_native_line",
+         genericUpdated && genericCreated &&
+         MT5DrawingObjectExists(genericPrefix, genericRequest.key));
+   MT5DrawingObjectDelete(genericPrefix, genericRequest.key);
+
+   genericRequest.key = "generic_rectangle";
+   genericRequest.kind = MT5_DRAWING_RECTANGLE;
+   genericUpdated = MT5DrawingObjectUpsert(
+      genericPrefix, genericRequest, genericPlacement, genericCreated);
+   Check("TC273_engine_creates_native_rectangle",
+         genericUpdated && genericCreated &&
+         MT5DrawingObjectExists(genericPrefix, genericRequest.key));
+   MT5DrawingObjectDelete(genericPrefix, genericRequest.key);
+
+   genericRequest.key = "generic_arrow";
+   genericRequest.kind = MT5_DRAWING_ARROW;
+   genericRequest.arrowCode = 233;
+   genericUpdated = MT5DrawingObjectUpsert(
+      genericPrefix, genericRequest, genericPlacement, genericCreated);
+   Check("TC274_engine_creates_native_arrow",
+         genericUpdated && genericCreated &&
+         MT5DrawingObjectExists(genericPrefix, genericRequest.key));
+   MT5DrawingObjectDelete(genericPrefix, genericRequest.key);
 
    TurtleIndicatorPresentation presentation;
    TurtlePresentationReset(presentation);
@@ -99,24 +162,47 @@ void OnStart()
       presentation, "presentation_add", updatedTime, 13.0, true,
       "ADD", TURTLE_CLR_ADD, true);
    TurtleDrawingManagerApplyPresentation(presentation);
-   Check("TC247_drawing_manager_consumes_presentation_labels",
-            g_turtleDrawingLabelCount == labelIndex + 3 &&
-            g_turtleDrawingLabels[labelIndex + 1].key ==
-            "presentation_label");
+   TurtleDrawingLabel presentationLabel;
+   TurtleDrawingLabel addLabel;
+   bool foundPresentationLabel =
+      TurtleDrawingRegistryGet(labelIndex + 1, presentationLabel);
+   bool foundAddLabel =
+      TurtleDrawingRegistryGet(labelIndex + 2, addLabel);
+   Check("TC270_drawing_manager_consumes_presentation_labels",
+            TurtleDrawingRegistryCount() == labelIndex + 3 &&
+            foundPresentationLabel &&
+            presentationLabel.key == "presentation_label");
    Check("TC249_registry_tracks_add_label_kind",
-         g_turtleDrawingLabels[labelIndex + 2].isAdd);
+         foundAddLabel && addLabel.isAdd);
 
    bool lifecycleCreated = false;
    string lifecycleName =
       TURTLE_DRAWING_OBJECT_PREFIX + "presentation_add";
-   TurtleDrawingObjectUpsert(
-      "presentation_add", updatedTime, 13.0, "ADD", TURTLE_CLR_ADD,
-      ANCHOR_LEFT, 8, lifecycleCreated);
+   MT5DrawingRequest lifecycleRequest;
+   MT5DrawingRequestInit(
+      lifecycleRequest, "presentation_add", MT5_DRAWING_TEXT);
+   lifecycleRequest.time1 = updatedTime;
+   lifecycleRequest.price1 = 13.0;
+   lifecycleRequest.text = "ADD";
+   lifecycleRequest.clr = TURTLE_CLR_ADD;
+   lifecycleRequest.fontSize = 8;
+   lifecycleRequest.fontName = TURTLE_DRAWING_FONT_NAME;
+   MT5DrawingPlacement lifecyclePlacement;
+   lifecyclePlacement.key = lifecycleRequest.key;
+   lifecyclePlacement.valid = true;
+   lifecyclePlacement.time = lifecycleRequest.time1;
+   lifecyclePlacement.price = lifecycleRequest.price1;
+   lifecyclePlacement.anchor = ANCHOR_LEFT;
+   MT5DrawingObjectUpsert(
+      TURTLE_DRAWING_OBJECT_PREFIX,
+      lifecycleRequest,
+      lifecyclePlacement,
+      lifecycleCreated);
    TurtleDrawingManagerSetOptions(false, true);
    Check("TC255_disabling_labels_deletes_objects_keeps_registry",
          lifecycleCreated &&
          !g_turtleDrawingEnabled &&
-         g_turtleDrawingLabelCount == labelIndex + 3 &&
+         TurtleDrawingRegistryCount() == labelIndex + 3 &&
          ObjectFind(0, lifecycleName) < 0);
    TurtleDrawingManagerSetOptions(true, false);
    Check("TC256_enabling_labels_marks_registry_dirty",
@@ -140,13 +226,13 @@ void OnStart()
    TurtleDrawingManagerPrune((datetime)200);
    Check("TC243_renderer_prunes_labels_outside_lookback",
          oldObjectCreated &&
-            g_turtleDrawingLabelCount == labelIndex + 4 &&
+            TurtleDrawingRegistryCount() == labelIndex + 4 &&
          ObjectFind(0, oldObjectName) < 0);
 
    TurtleDrawingManagerRemove("presentation_label");
    TurtleDrawingManagerRemove("presentation_add");
-   Check("TC248_drawing_manager_removes_managed_label",
-            g_turtleDrawingLabelCount == labelIndex + 2);
+   Check("TC271_drawing_manager_removes_managed_label",
+            TurtleDrawingRegistryCount() == labelIndex + 2);
 
    PrintFormat("TestDrawingManager: %d passed, %d failed",
                g_passed, g_failed);

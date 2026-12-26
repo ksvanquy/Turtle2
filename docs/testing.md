@@ -11,6 +11,7 @@ Chạy từng script trong `Tests\Unit` từ MetaEditor:
 - `TestTurtleState.mq5`
 - `TestVirtualTrade.mq5`
 - `TestIndicatorReplay.mq5`
+- `TestIndicatorH1Replay.mq5`
 - `TestIndicatorBuffers.mq5`
 - `TestDrawingManager.mq5`
 
@@ -24,14 +25,21 @@ Chạy từng script trong `Tests\Scenarios`:
 
 - Script xuất `PASS` cho từng test và tổng kết không có `FAIL`.
 - Indicator compile thành công trong MetaEditor.
-- Indicator được coi là visualization OHLC-only, không phải execution được xác nhận.
-- Scenario replay kiểm tra nhiều Add trong một nến, bỏ qua nến mơ hồ theo mặc
-  định và tiếp tục tìm setup; chế độ pause vẫn được kiểm tra riêng.
+- Indicator là visualization D1 OHLC với H1 refinement tùy dữ liệu, không phải
+  execution được xác nhận.
+- Scenario replay kiểm tra quy tắc OHLC 1–7 cho cả LONG và SHORT; nến giả định
+  vẫn cập nhật state và events, không còn chế độ pause.
+- H1 refinement kiểm tra duyệt từng H1 với mức D1 cố định, chấp nhận lệch cực trị
+  tối đa một tick và fallback khi cực trị gộp không khớp.
 - Indicator buffers map presentation data vào các plot marker riêng.
 - DrawingRegistry cập nhật duy nhất theo key và prune nhãn theo lookback.
 - DrawingLayout đặt label theo hướng trên/dưới mà không gọi API chart objects.
 - Placement không hợp lệ bị ẩn; collision detector không chấp nhận box còn giao nhau.
-- DrawingObject là module duy nhất tạo, cập nhật và xóa chart objects.
+- `MT5DrawingEngine` không phụ thuộc Turtle và quản lý native Text, Line,
+  Rectangle, Arrow cùng Registry/Layout/Lifecycle.
+- `MT5DrawingEngine\Objects\DrawingObject.mqh` là lớp duy nhất gọi API
+  Chart Objects; Turtle adapter chỉ chuyển presentation sang request generic.
+- Smoke tests tạo/xóa native Line, Rectangle và Arrow bên cạnh Text upsert hiện có.
 - Tắt labels xóa chart objects nhưng giữ registry; bật lại đánh dấu cần layout lại.
 - Event label key đổi theo timestamp và sequence, không phụ thuộc bar index.
-- Nến OHLC mơ hồ phải có marker riêng trên chart dù ngoài lookback hoặc tắt text labels.
+- Nến còn giả định phải có marker riêng trên chart dù ngoài lookback hoặc tắt text labels.

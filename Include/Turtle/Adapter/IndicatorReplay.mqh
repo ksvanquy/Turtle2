@@ -38,19 +38,6 @@ void TurtleIndicatorReplaySetBarReason(
    ENUM_TURTLE system,
    string &barReason)
 {
-   if(bar.replayPaused)
-   {
-      barReason = bar.ambiguous
-                  ? "OHLC mơ hồ; replay dừng tại nến này"
-                  : "Replay đã dừng sau nến OHLC mơ hồ";
-      return;
-   }
-   if(bar.ambiguous)
-   {
-      barReason = "Nến OHLC mơ hồ; bỏ qua nến này";
-      return;
-   }
-
    string reason = "";
    for(int i = 0; i < bar.exitCount; i++)
    {
@@ -68,11 +55,11 @@ void TurtleIndicatorReplaySetBarReason(
       TurtleIndicatorReplayAppendReason(
          reason, "Không có Entry đủ điều kiện");
 
-   if(bar.entryDir != 0)
+   for(int i = 0; i < bar.entryCount; i++)
    {
       string entryReason =
-         bar.entryDir > 0 ? "Entry LONG" : "Entry SHORT";
-      if(bar.entryFailsafe) entryReason += " FS55";
+         bar.entries[i].direction > 0 ? "Entry LONG" : "Entry SHORT";
+      if(bar.entries[i].failsafe) entryReason += " FS55";
       TurtleIndicatorReplayAppendReason(reason, entryReason);
    }
    for(int i = 0; i < bar.addCount; i++)
@@ -80,6 +67,8 @@ void TurtleIndicatorReplaySetBarReason(
          reason, "Add " + IntegerToString(bar.adds[i].units) + "U");
    if(StringLen(reason) == 0)
       reason = "Không có sự kiện mới; giữ vị thế";
+   if(bar.assumed)
+      reason = "Giả định OHLC; " + reason;
    barReason = reason;
 }
 
@@ -108,6 +97,14 @@ void TurtleIndicatorReplayMapEvents(
    const TurtleBar &bar,
    TurtleIndicatorPresentation &presentation)
 {
+   for(int event = 0; event < bar.entryCount; event++)
+   {
+      if(bar.entries[event].direction > 0)
+         presentation.buy = bar.entries[event].price;
+      else
+         presentation.sell = bar.entries[event].price;
+   }
+
    for(int event = 0; event < bar.addCount && event < 3; event++)
    {
       if(event == 0)
@@ -143,18 +140,35 @@ void TurtleIndicatorReplayMapEvents(
    }
 }
 
-void TurtleIndicatorReplayOHLC(
+void TurtleIndicatorReplayStepD1(
    State &state,
    const TurtleParams &params,
    int i,
-   const datetime &time[],
    const double &open[],
    const double &high[],
    const double &low[],
    const double &close[],
    const double &n[],
+   TurtleBar &bar)
+{
+   ZeroMemory(bar);
+   if(i < FAILSAFE) return;
+   TurtleOHLCReplayStep(
+      state, params, i, n[i - 1],
+      open, high, low, close, bar);
+}
+
+void TurtleIndicatorReplayBuildPresentation(
+   const State &state,
+   const TurtleParams &params,
+   int i,
+   const datetime &time[],
+   const double &high[],
+   const double &low[],
+   const double &close[],
+   const double &n[],
+   const TurtleBar &bar,
    string &barReason,
-   bool pauseOnAmbiguous,
    TurtleIndicatorPresentation &presentation)
 {
    TurtlePresentationReset(presentation);
@@ -162,10 +176,6 @@ void TurtleIndicatorReplayOHLC(
       i, i > N_PERIOD ? n[i - 1] : 0.0, high, low, close);
    if(i < FAILSAFE) return;
 
-   TurtleBar bar;
-   TurtleOHLCReplayStep(
-      state, params, i, n[i - 1],
-      open, high, low, pauseOnAmbiguous, bar);
    TurtleIndicatorReplaySetBarReason(
       state, bar, params.system, barReason);
 
@@ -176,18 +186,16 @@ void TurtleIndicatorReplayOHLC(
       ? (bar.enHi + bar.enLo) * 0.5 : EMPTY_VALUE;
    presentation.exHi = bar.exHi;
    presentation.exLo = bar.exLo;
-   if(bar.entryDir > 0) presentation.buy = bar.entryPx;
-   else if(bar.entryDir < 0) presentation.sell = bar.entryPx;
    TurtleIndicatorReplayMapEvents(bar, presentation);
 
-   if(bar.ambiguous)
+   if(bar.assumed)
    {
-      presentation.ambiguous = close[i];
+      presentation.assumed = close[i];
       TurtlePresentationAddLabel(
          presentation,
-         TurtleIndicatorReplayEventKey(time[i], "AMB", 0),
+         TurtleIndicatorReplayEventKey(time[i], "ASSUMED", 0),
          time[i], close[i], true,
-         "OHLC AMBIGUOUS - replay paused", clrOrangeRed);
+         "OHLC ASSUMPTION", clrOrangeRed);
    }
 
    for(int event = 0; event < bar.exitCount; event++)
@@ -209,13 +217,17 @@ void TurtleIndicatorReplayOHLC(
          TurtlePresentationDirColor(bar.exits[event].direction));
    }
 
-   if(bar.entryDir != 0 && bar.entryPx > 0)
+   for(int event = 0; event < bar.entryCount; event++)
+   {
+      if(bar.entries[event].price <= 0) continue;
       TurtlePresentationAddLabel(
          presentation,
-         TurtleIndicatorReplayEventKey(time[i], "ENTRY", 0),
-         time[i], bar.entryPx, bar.entryDir > 0,
-         TurtlePresentationUnitCode(1, bar.entryFailsafe),
-         TurtlePresentationDirColor(bar.entryDir));
+         TurtleIndicatorReplayEventKey(time[i], "ENTRY", event),
+         time[i], bar.entries[event].price,
+         bar.entries[event].direction > 0,
+         TurtlePresentationUnitCode(1, bar.entries[event].failsafe),
+         TurtlePresentationDirColor(bar.entries[event].direction));
+   }
 
    for(int event = 0; event < bar.addCount; event++)
    {
@@ -230,8 +242,29 @@ void TurtleIndicatorReplayOHLC(
          true);
    }
 
-   if(state.dir != 0 && !bar.replayPaused)
+   if(state.dir != 0)
       presentation.stopLine = state.stop[state.units - 1];
+}
+
+void TurtleIndicatorReplayOHLC(
+   State &state,
+   const TurtleParams &params,
+   int i,
+   const datetime &time[],
+   const double &open[],
+   const double &high[],
+   const double &low[],
+   const double &close[],
+   const double &n[],
+   string &barReason,
+   TurtleBar &bar,
+   TurtleIndicatorPresentation &presentation)
+{
+   TurtleIndicatorReplayStepD1(
+      state, params, i, open, high, low, close, n, bar);
+   TurtleIndicatorReplayBuildPresentation(
+      state, params, i, time, high, low, close, n,
+      bar, barReason, presentation);
 }
 
 #endif

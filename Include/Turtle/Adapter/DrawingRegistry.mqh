@@ -2,11 +2,9 @@
 #define TURTLE_ADAPTER_DRAWING_REGISTRY_MQH
 
 #include <Turtle\Adapter\DrawingTypes.mqh>
+#include <MT5DrawingEngine\MT5DrawingEngine.mqh>
 
-TurtleDrawingLabel g_turtleDrawingLabels[];
-int g_turtleDrawingLabelCount = 0;
-int g_turtleDrawingCreatedObjects = 0;
-bool g_turtleDrawingRegistryDirty = false;
+#define TURTLE_DRAWING_TAG_ADD 1
 
 bool TurtleDrawingRegistryUpsert(
    const string key,
@@ -17,153 +15,112 @@ bool TurtleDrawingRegistryUpsert(
    color clr,
    bool isAdd = false)
 {
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(g_turtleDrawingLabels[i].key != key) continue;
+   MT5DrawingRequest request;
+   MT5DrawingRequestInit(request, key, MT5_DRAWING_TEXT);
+   request.time1 = anchorTime;
+   request.price1 = anchorPrice;
+   request.text = text;
+   request.clr = clr;
+   request.fontName = TURTLE_DRAWING_FONT_NAME;
+   request.tag = isAdd ? TURTLE_DRAWING_TAG_ADD : 0;
+   request.below = below;
+   return MT5DrawingRegistryUpsert(request);
+}
 
-      bool changed =
-         g_turtleDrawingLabels[i].anchorTime != anchorTime ||
-         g_turtleDrawingLabels[i].anchorPrice != anchorPrice ||
-         g_turtleDrawingLabels[i].below != below ||
-         g_turtleDrawingLabels[i].isAdd != isAdd ||
-         !g_turtleDrawingLabels[i].active ||
-         g_turtleDrawingLabels[i].text != text ||
-         g_turtleDrawingLabels[i].clr != clr;
-      if(!changed) return false;
+bool TurtleDrawingRegistryGet(
+   int index,
+   TurtleDrawingLabel &label)
+{
+   MT5DrawingRecord record;
+   if(!MT5DrawingRegistryGet(index, record))
+      return false;
 
-      g_turtleDrawingLabels[i].anchorTime = anchorTime;
-      g_turtleDrawingLabels[i].anchorPrice = anchorPrice;
-      g_turtleDrawingLabels[i].below = below;
-      g_turtleDrawingLabels[i].isAdd = isAdd;
-      g_turtleDrawingLabels[i].active = true;
-      g_turtleDrawingLabels[i].text = text;
-      g_turtleDrawingLabels[i].clr = clr;
-      g_turtleDrawingRegistryDirty = true;
-      return true;
-   }
-
-   ArrayResize(g_turtleDrawingLabels,
-               g_turtleDrawingLabelCount + 1, 256);
-   int index = g_turtleDrawingLabelCount++;
-   g_turtleDrawingLabels[index].anchorTime = anchorTime;
-   g_turtleDrawingLabels[index].anchorPrice = anchorPrice;
-   g_turtleDrawingLabels[index].below = below;
-   g_turtleDrawingLabels[index].isAdd = isAdd;
-   g_turtleDrawingLabels[index].rendered = false;
-   g_turtleDrawingLabels[index].active = true;
-   g_turtleDrawingLabels[index].key = key;
-   g_turtleDrawingLabels[index].text = text;
-   g_turtleDrawingLabels[index].clr = clr;
-   g_turtleDrawingRegistryDirty = true;
+   label.anchorTime = record.request.time1;
+   label.anchorPrice = record.request.price1;
+   label.below = record.request.below;
+   label.isAdd = record.request.tag == TURTLE_DRAWING_TAG_ADD;
+   label.rendered = record.rendered;
+   label.active = record.active;
+   label.key = record.request.key;
+   label.text = record.request.text;
+   label.clr = record.request.clr;
    return true;
+}
+
+bool TurtleDrawingRegistrySnapshot(TurtleDrawingLabel &labels[])
+{
+   int count = MT5DrawingRegistryCount();
+   if(ArrayResize(labels, count) != count)
+   {
+      Print("TurtleDrawingRegistry: unable to allocate label snapshot");
+      return false;
+   }
+   for(int i = 0; i < count; i++)
+      if(!TurtleDrawingRegistryGet(i, labels[i]))
+         return false;
+   return true;
+}
+
+int TurtleDrawingRegistryCount()
+{
+   return MT5DrawingRegistryCount();
 }
 
 bool TurtleDrawingRegistryRemove(const string key)
 {
-   int kept = 0;
-   bool removed = false;
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(g_turtleDrawingLabels[i].key == key)
-      {
-         removed = true;
-         continue;
-      }
-
-      if(kept != i)
-         g_turtleDrawingLabels[kept] = g_turtleDrawingLabels[i];
-      kept++;
-   }
-
-   if(removed)
-   {
-      g_turtleDrawingLabelCount = kept;
-      g_turtleDrawingRegistryDirty = true;
-   }
-   return removed;
+   return MT5DrawingRegistryRemove(key);
 }
 
 bool TurtleDrawingRegistryDeactivate(const string key)
 {
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(g_turtleDrawingLabels[i].key != key) continue;
-      if(g_turtleDrawingLabels[i].active)
-      {
-         g_turtleDrawingLabels[i].active = false;
-         g_turtleDrawingRegistryDirty = true;
-      }
-      return true;
-   }
-   return false;
+   return MT5DrawingRegistryDeactivate(key);
 }
 
 int TurtleDrawingRegistryExpiredKeys(
    datetime oldestTime,
    string &expiredKeys[])
 {
-   ArrayResize(expiredKeys, 0);
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(g_turtleDrawingLabels[i].anchorTime >= oldestTime) continue;
-      int expiredCount = ArraySize(expiredKeys);
-      if(ArrayResize(expiredKeys, expiredCount + 1) != expiredCount + 1)
-      {
-         Print("DrawingRegistry: unable to allocate expired label keys");
-         return -1;
-      }
-      expiredKeys[expiredCount] = g_turtleDrawingLabels[i].key;
-   }
-   return ArraySize(expiredKeys);
+   return MT5DrawingRegistryExpiredKeys(oldestTime, expiredKeys);
 }
 
 void TurtleDrawingRegistryClear()
 {
-   g_turtleDrawingLabelCount = 0;
-   ArrayResize(g_turtleDrawingLabels, 0);
-   g_turtleDrawingCreatedObjects = 0;
-   g_turtleDrawingRegistryDirty = false;
-}
-
-void TurtleDrawingRegistryMarkObjectCreated()
-{
-   g_turtleDrawingCreatedObjects++;
+   MT5DrawingRegistryClear();
 }
 
 void TurtleDrawingRegistryMarkRendered(const string key, bool rendered)
 {
-   for(int i = 0; i < g_turtleDrawingLabelCount; i++)
-   {
-      if(g_turtleDrawingLabels[i].key != key) continue;
-      g_turtleDrawingLabels[i].rendered = rendered;
-      return;
-   }
+   MT5DrawingRegistryMarkRendered(key, rendered);
+}
+
+void TurtleDrawingRegistryMarkObjectCreated()
+{
+   MT5DrawingRegistryMarkCreated();
 }
 
 void TurtleDrawingRegistryMarkAllDirty()
 {
-   if(g_turtleDrawingLabelCount > 0)
-      g_turtleDrawingRegistryDirty = true;
+   MT5DrawingRegistryMarkDirty();
 }
 
 void TurtleDrawingRegistryResetCreatedObjectCount()
 {
-   g_turtleDrawingCreatedObjects = 0;
+   MT5DrawingRegistryResetCreatedCount();
 }
 
 void TurtleDrawingRegistryMarkClean()
 {
-   g_turtleDrawingRegistryDirty = false;
+   MT5DrawingRegistryMarkClean();
 }
 
 bool TurtleDrawingRegistryIsDirty()
 {
-   return g_turtleDrawingRegistryDirty;
+   return MT5DrawingRegistryIsDirty();
 }
 
 int TurtleDrawingRegistryCreatedObjectCount()
 {
-   return g_turtleDrawingCreatedObjects;
+   return MT5DrawingRegistryCreatedCount();
 }
 
 #endif
