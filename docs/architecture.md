@@ -28,9 +28,16 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
   hiển thị nhãn.
 - `IndicatorBuffers.mqh`: cấu hình plot và map presentation data vào indicator
   buffers. Indicator buffers là một cơ chế hiển thị riêng.
-- `DrawingManager.mqh`: tạo, cập nhật, bố trí, prune và xóa toàn bộ chart objects.
-  Chart objects là cơ chế hiển thị riêng, không dùng indicator buffers để quản lý
-  vòng đời.
+- `DrawingTypes.mqh`: kiểu nhãn và placement dùng chung giữa Registry và Layout.
+- `DrawingRegistry.mqh`: giữ danh sách nhãn, key, trạng thái cập nhật và prune
+  theo thời gian.
+- `DrawingObject.mqh`: tạo, cập nhật và xóa chart objects.
+- `DrawingLayout.mqh`: tính tọa độ, kích thước và tránh va chạm; không thao tác
+  chart objects.
+- `DrawingManager.mqh`: điều phối Registry, Layout và Object để quản lý vòng đời
+  nhãn. Chart objects là cơ chế hiển thị riêng, không dùng indicator buffers để
+  quản lý vòng đời.
+- ID nhãn sự kiện dùng timestamp cùng loại event và sequence, không dùng bar index.
 
 ## Risk
 
@@ -43,7 +50,8 @@ Market -> Domain
 Replay -> Domain + Market
 IndicatorReplay -> Presentation Data
 Presentation Data -> IndicatorBuffers -> Indicator plots
-Presentation Data -> DrawingManager -> Chart Objects
+Presentation Data -> DrawingManager -> DrawingRegistry
+DrawingManager -> DrawingLayout -> DrawingObject -> Chart Objects
 Indicator -> Adapter + Risk
 ```
 

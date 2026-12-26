@@ -28,6 +28,8 @@ Chạy từng script trong `Tests\Scenarios`:
 - Scenario replay kiểm tra nhiều Add trong một nến, bỏ qua nến mơ hồ theo mặc
   định và tiếp tục tìm setup; chế độ pause vẫn được kiểm tra riêng.
 - Indicator buffers map presentation data vào các plot marker riêng.
-- DrawingManager đặt text label theo hướng trên/dưới và xóa chart object cũ ngoài
-  lookback.
+- DrawingRegistry cập nhật duy nhất theo key và prune nhãn theo lookback.
+- DrawingLayout đặt label theo hướng trên/dưới mà không gọi API chart objects.
+- DrawingObject là module duy nhất tạo, cập nhật và xóa chart objects.
+- Event label key đổi theo timestamp và sequence, không phụ thuộc bar index.
 - Nến OHLC mơ hồ phải có marker riêng trên chart dù ngoài lookback hoặc tắt text labels.

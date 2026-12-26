@@ -23,6 +23,15 @@ void TurtleIndicatorReplayAppendBarLabel(
       bucket += "·" + code;
 }
 
+string TurtleIndicatorReplayEventKey(
+   datetime eventTime,
+   const string eventType,
+   int sequence)
+{
+   return "OHLC_" + IntegerToString((long)eventTime) + "_" +
+          eventType + "_" + IntegerToString(sequence);
+}
+
 void TurtleIndicatorReplaySetBarReason(
    const State &state,
    const TurtleBar &bar,
@@ -175,7 +184,8 @@ void TurtleIndicatorReplayOHLC(
    {
       presentation.ambiguous = close[i];
       TurtlePresentationAddLabel(
-         presentation, "AMB_" + IntegerToString(i),
+         presentation,
+         TurtleIndicatorReplayEventKey(time[i], "AMB", 0),
          time[i], close[i], true,
          "OHLC AMBIGUOUS - replay paused", clrOrangeRed);
    }
@@ -193,8 +203,7 @@ void TurtleIndicatorReplayOHLC(
             label, params.system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D");
       TurtlePresentationAddLabel(
          presentation,
-         "EX_OHLC_" + IntegerToString(i) + "_" +
-         IntegerToString(event),
+         TurtleIndicatorReplayEventKey(time[i], "EXIT", event),
          time[i], bar.exits[event].price,
          bar.exits[event].direction < 0, label,
          TurtlePresentationDirColor(bar.exits[event].direction));
@@ -202,7 +211,8 @@ void TurtleIndicatorReplayOHLC(
 
    if(bar.entryDir != 0 && bar.entryPx > 0)
       TurtlePresentationAddLabel(
-         presentation, "EN_OHLC_" + IntegerToString(i),
+         presentation,
+         TurtleIndicatorReplayEventKey(time[i], "ENTRY", 0),
          time[i], bar.entryPx, bar.entryDir > 0,
          TurtlePresentationUnitCode(1, bar.entryFailsafe),
          TurtlePresentationDirColor(bar.entryDir));
@@ -212,8 +222,7 @@ void TurtleIndicatorReplayOHLC(
       if(bar.adds[event].price <= 0) continue;
       TurtlePresentationAddLabel(
          presentation,
-         "ADD_OHLC_" + IntegerToString(i) + "_" +
-         IntegerToString(event),
+         TurtleIndicatorReplayEventKey(time[i], "ADD", event),
          time[i], bar.adds[event].price,
          bar.adds[event].direction > 0,
          TurtlePresentationUnitCode(bar.adds[event].units, false),

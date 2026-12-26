@@ -128,9 +128,7 @@ void OnChartEvent(const int id,
                   const string &sparam)
 {
    if(id != CHARTEVENT_CHART_CHANGE) return;
-   TurtleIndicatorLayoutLabels(
-      InpShowLabels, InpFontSize, InpLabelGapPx);
-   TurtleIndicatorLayoutLiveLabels(
+   TurtleDrawingManagerLayout(
       InpShowLabels, InpFontSize, InpLabelGapPx);
    ChartRedraw();
 }
@@ -171,7 +169,7 @@ int OnInit()
 
 void OnDeinit(const int reason)
 {
-   TurtleIndicatorClearLabels();
+   TurtleDrawingManagerClear();
    Comment("");
 }
 
@@ -196,7 +194,7 @@ int OnCalculate(const int rates_total,
    bool first = prev_calculated == 0;
    if(first)
    {
-      TurtleIndicatorClearLabels();
+      TurtleDrawingManagerClear();
       ZeroMemory(g_state);
       g_replayStartIndex = MathMax(1, FAILSAFE);
       g_next = g_replayStartIndex;
@@ -265,7 +263,7 @@ int OnCalculate(const int rates_total,
       presentation, InpShowLabels, InpShowAddLabels);
 
    if(InpLabelLookback > 0)
-      TurtleIndicatorPruneLabels(
+      TurtleDrawingManagerPrune(
          time[MathMax(0, last - InpLabelLookback + 1)]);
 
    TurtlePresentationReset(presentation);
@@ -297,14 +295,12 @@ int OnCalculate(const int rates_total,
    }
    else
    {
-      TurtleDrawingManagerRemoveLabel("LIVE_CH");
-      TurtleDrawingManagerRemoveLabel("LIVE_SL");
+      TurtleDrawingManagerRemove("LIVE_CH");
+      TurtleDrawingManagerRemove("LIVE_SL");
    }
-   if(first || g_turtleIndicatorLabelsDirty)
-      TurtleIndicatorLayoutLabels(
+   if(first || TurtleDrawingManagerIsDirty())
+      TurtleDrawingManagerLayout(
          InpShowLabels, InpFontSize, InpLabelGapPx);
-   TurtleIndicatorLayoutLiveLabels(
-      InpShowLabels, InpFontSize, InpLabelGapPx);
 
    double n = NBuf[last - 1];
    string side =
@@ -323,7 +319,7 @@ int OnCalculate(const int rates_total,
          _Symbol, live.dir != 0 ? live.n : n,
          AccountInfoDouble(ACCOUNT_EQUITY),
          InpRiskPercent),
-      g_turtleIndicatorCreatedLabels);
+      TurtleDrawingManagerCreatedObjectCount());
    info += "\nVisualization: OHLC-only, không xác nhận fill";
    if(live.replayPaused)
    {

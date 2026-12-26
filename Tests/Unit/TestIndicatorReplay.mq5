@@ -5,6 +5,21 @@
 
 void OnStart()
 {
+   datetime eventTime = D'2024.01.01 00:00';
+   string firstAddKey =
+      TurtleIndicatorReplayEventKey(eventTime, "ADD", 0);
+   Check("TC250_event_key_uses_timestamp_and_sequence",
+         firstAddKey ==
+         "OHLC_" + IntegerToString((long)eventTime) + "_ADD_0");
+   Check("TC251_event_key_distinguishes_same_bar_events",
+         firstAddKey !=
+            TurtleIndicatorReplayEventKey(eventTime, "ADD", 1) &&
+         firstAddKey !=
+            TurtleIndicatorReplayEventKey(eventTime, "EXIT", 0) &&
+         firstAddKey !=
+            TurtleIndicatorReplayEventKey(
+               eventTime + 86400, "ADD", 0));
+
    TurtleBar eventBar;
    ZeroMemory(eventBar);
    eventBar.addCount = 3;
