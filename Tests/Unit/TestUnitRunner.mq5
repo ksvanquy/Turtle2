@@ -10,12 +10,9 @@ void OnStart()
    Print("- TestDonchian.mq5");
    Print("- TestUnitSizing.mq5");
    Print("- TestTurtleRules.mq5");
-   Print("- TestExecutionTypes.mq5");
    Print("- TestIndicatorRenderer.mq5");
-   Print("- TestIndicatorReplay.mq5");
-   Print("- TestBrokerReconcile.mq5");
    Print("- TestTurtleState.mq5");
-   Print("- TestStatePersistence.mq5");
+   Print("- TestVirtualTrade.mq5");
 
    Check("TC025_unit_runner_lists_all_unit_suites",
          true);

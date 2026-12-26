@@ -23,6 +23,7 @@ struct TurtleIndicatorLabel
 TurtleIndicatorLabel g_turtleIndicatorLabels[];
 int g_turtleIndicatorLabelCount = 0;
 int g_turtleIndicatorCreatedLabels = 0;
+bool g_turtleIndicatorLabelsDirty = false;
 
 color TurtleIndicatorDirColor(int dir)
 {
@@ -85,9 +86,30 @@ void TurtleIndicatorPutText(string key, datetime t, double price,
       ObjectSetInteger(0, name, OBJPROP_ANCHOR, anchor);
 }
 
-void TurtleIndicatorAddLabel(string key, datetime t, double price,
+bool TurtleIndicatorAddLabel(string key, datetime t, double price,
                              bool below, string text, color clr)
 {
+   for(int i = 0; i < g_turtleIndicatorLabelCount; i++)
+   {
+      if(g_turtleIndicatorLabels[i].key != key) continue;
+
+      bool changed =
+         g_turtleIndicatorLabels[i].t != t ||
+         g_turtleIndicatorLabels[i].price != price ||
+         g_turtleIndicatorLabels[i].below != below ||
+         g_turtleIndicatorLabels[i].text != text ||
+         g_turtleIndicatorLabels[i].clr != clr;
+      if(!changed) return false;
+
+      g_turtleIndicatorLabels[i].t = t;
+      g_turtleIndicatorLabels[i].price = price;
+      g_turtleIndicatorLabels[i].below = below;
+      g_turtleIndicatorLabels[i].text = text;
+      g_turtleIndicatorLabels[i].clr = clr;
+      g_turtleIndicatorLabelsDirty = true;
+      return true;
+   }
+
    ArrayResize(g_turtleIndicatorLabels,
                g_turtleIndicatorLabelCount + 1, 256);
    g_turtleIndicatorLabels[g_turtleIndicatorLabelCount].t = t;
@@ -97,22 +119,27 @@ void TurtleIndicatorAddLabel(string key, datetime t, double price,
    g_turtleIndicatorLabels[g_turtleIndicatorLabelCount].text = text;
    g_turtleIndicatorLabels[g_turtleIndicatorLabelCount].clr = clr;
    g_turtleIndicatorLabelCount++;
+   g_turtleIndicatorLabelsDirty = true;
+   return true;
+}
+
+int TurtleIndicatorLabelY(int anchorY, bool below,
+                          int textHeight, int gapPx)
+{
+   int offset = textHeight / 2 + MathMax(3, gapPx);
+   return anchorY + (below ? offset : -offset);
 }
 
 void TurtleIndicatorLayoutLabels(bool showLabels, int fontSize, int labelGapPx)
 {
    if(!showLabels || g_turtleIndicatorLabelCount == 0) return;
 
-   int pixelsPerBar =
-      1 << (int)ChartGetInteger(0, CHART_SCALE);
+   int chartWidth =
+      (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
    int chartHeight =
       (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS, 0);
-   double range =
-      ChartGetDouble(0, CHART_PRICE_MAX, 0) -
-      ChartGetDouble(0, CHART_PRICE_MIN, 0);
-   if(chartHeight <= 0 || range <= 0) return;
+   if(chartWidth <= 0 || chartHeight <= 0) return;
 
-   double pricePerPixel = range / chartHeight;
    TextSetFont(TURTLE_FONT_NAME,
                -10 * MathMax(7, MathMin(12, fontSize)));
 
@@ -126,68 +153,100 @@ void TurtleIndicatorLayoutLabels(bool showLabels, int fontSize, int labelGapPx)
 
    for(int k = 0; k < g_turtleIndicatorLabelCount; k++)
    {
-      int shift = iBarShift(_Symbol, _Period,
-                            g_turtleIndicatorLabels[k].t);
-      if(shift < 0) continue;
+      int anchorX = 0, anchorY = 0;
+      if(!ChartTimePriceToXY(
+            0, 0, g_turtleIndicatorLabels[k].t,
+            g_turtleIndicatorLabels[k].price, anchorX, anchorY))
+         continue;
 
       uint width = 0, height = 0;
       TextGetSize(g_turtleIndicatorLabels[k].text, width, height);
-      double left =
-         MathFloor((-(double)shift * pixelsPerBar - gap -
-                    (double)width) / pixelsPerBar) * pixelsPerBar;
-      double right = left + (double)width;
-      double top =
-         g_turtleIndicatorLabels[k].price -
-         (height * 0.5) * pricePerPixel;
-      double bottom =
-         g_turtleIndicatorLabels[k].price +
-         (height * 0.5) * pricePerPixel;
+      int labelWidth = (int)width;
+      int labelHeight = (int)height;
+      int left = anchorX - gap - labelWidth;
+      int centerY = TurtleIndicatorLabelY(
+         anchorY, g_turtleIndicatorLabels[k].below,
+         labelHeight, gap);
+      int top = centerY - labelHeight / 2;
+      left = MathMax(0, MathMin(left, chartWidth - labelWidth));
+      top = MathMax(0, MathMin(top, chartHeight - labelHeight));
+      double right = left + labelWidth;
+      double bottom = top + labelHeight;
 
-      bool moved = true;
-      while(moved)
+      for(int attempt = 0; attempt < placed; attempt++)
       {
-         moved = false;
+         int collision = -1;
          for(int j = 0; j < placed; j++)
          {
             if(left < boxRight[j] + 3 &&
                right + 3 > boxLeft[j] &&
-               top < boxBottom[j] + 2 * pricePerPixel &&
-               bottom + 2 * pricePerPixel > boxTop[j])
+               top < boxBottom[j] + 2 &&
+               bottom + 2 > boxTop[j])
             {
-               left = MathFloor((boxLeft[j] - gap -
-                                  (double)width) / pixelsPerBar) *
-                      pixelsPerBar;
-               right = left + (double)width;
-               moved = true;
+               collision = j;
                break;
             }
          }
+         if(collision < 0) break;
+
+         int leftOfCollision =
+            (int)boxLeft[collision] - gap - labelWidth;
+         if(leftOfCollision >= 0)
+            left = leftOfCollision;
+         else if(g_turtleIndicatorLabels[k].below)
+            top = (int)boxBottom[collision] + gap;
+         else
+            top = (int)boxTop[collision] - gap - labelHeight;
+
+         left = MathMax(0, MathMin(left, chartWidth - labelWidth));
+         top = MathMax(0, MathMin(top, chartHeight - labelHeight));
+         right = left + labelWidth;
+         bottom = top + labelHeight;
       }
 
       boxLeft[placed] = left;
       boxRight[placed] = right;
       boxTop[placed] = top;
       boxBottom[placed] = bottom;
-      placed++;
-
-      int index =
-         (int)MathRound(-left / pixelsPerBar);
-      datetime timeLeft =
-         iTime(_Symbol, _Period,
-               MathMin(iBars(_Symbol, _Period) - 1, index));
-      if(timeLeft == 0)
-         timeLeft = g_turtleIndicatorLabels[k].t;
+      int subWindow = 0;
+      datetime labelTime = 0;
+      double labelPrice = 0.0;
+      if(!ChartXYToTimePrice(
+            0, left, top + labelHeight / 2, subWindow,
+            labelTime, labelPrice))
+         continue;
 
       TurtleIndicatorPutText(
          g_turtleIndicatorLabels[k].key,
-         timeLeft,
-         g_turtleIndicatorLabels[k].price,
+         labelTime,
+         labelPrice,
          g_turtleIndicatorLabels[k].text,
          g_turtleIndicatorLabels[k].clr,
          ANCHOR_LEFT,
          showLabels,
          fontSize);
+      placed++;
    }
+   g_turtleIndicatorLabelsDirty = false;
+}
+
+void TurtleIndicatorPruneLabels(datetime oldestTime)
+{
+   int kept = 0;
+   for(int i = 0; i < g_turtleIndicatorLabelCount; i++)
+   {
+      if(g_turtleIndicatorLabels[i].t < oldestTime)
+      {
+         ObjectDelete(
+            0, TURTLE_LABEL_PREFIX + g_turtleIndicatorLabels[i].key);
+         continue;
+      }
+
+      if(kept != i)
+         g_turtleIndicatorLabels[kept] = g_turtleIndicatorLabels[i];
+      kept++;
+   }
+   g_turtleIndicatorLabelCount = kept;
 }
 
 void TurtleIndicatorLayoutLiveLabels(bool showLabels, int fontSize,
@@ -220,41 +279,48 @@ void TurtleIndicatorLayoutLiveLabels(bool showLabels, int fontSize,
    TextGetSize(channelText, channelWidth, channelHeight);
    TextGetSize(stopText, stopWidth, stopHeight);
 
+   int chartWidth =
+      (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
    int chartHeight =
       (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS, 0);
-   double range =
-      ChartGetDouble(0, CHART_PRICE_MAX, 0) -
-      ChartGetDouble(0, CHART_PRICE_MIN, 0);
-   if(chartHeight <= 0 || range <= 0) return;
+   if(chartWidth <= 0 || chartHeight <= 0) return;
 
-   double minimumGap =
-      ((channelHeight + stopHeight) * 0.5 +
-       MathMax(3, labelGapPx)) * range / chartHeight;
-   if(MathAbs(channelPrice - stopPrice) >= minimumGap)
+   int channelX = 0, channelY = 0;
+   int stopX = 0, stopY = 0;
+   if(!ChartTimePriceToXY(
+         0, 0, channelTime, channelPrice, channelX, channelY) ||
+      !ChartTimePriceToXY(
+         0, 0, channelTime, stopPrice, stopX, stopY))
+      return;
+
+   int minimumGap =
+      (int)((channelHeight + stopHeight) / 2) +
+      MathMax(3, labelGapPx);
+   if(MathAbs(channelY - stopY) >= minimumGap)
    {
       ObjectMove(0, stopName, 0, channelTime, stopPrice);
       return;
    }
 
-   int bars = iBars(_Symbol, _Period);
-   int shift = iBarShift(_Symbol, _Period, channelTime);
-   if(bars <= 0 || shift < 0) return;
-
-   int pixelsPerBar =
-      1 << (int)ChartGetInteger(0, CHART_SCALE);
    int gap = MathMax(3, labelGapPx);
-   int labelWidth = (int)MathMax(channelWidth, stopWidth);
-   int barsLeft =
-      (int)MathCeil((labelWidth + gap) / (double)pixelsPerBar);
-   int stopShift = MathMin(bars - 1, shift + barsLeft);
-   datetime stopTime = iTime(_Symbol, _Period, stopShift);
-   if(stopTime != 0)
-      ObjectMove(0, stopName, 0, stopTime, stopPrice);
+   int stopLabelWidth = (int)stopWidth;
+   int targetX = channelX + (int)MathMax(channelWidth, stopWidth) + gap;
+   if(targetX + stopLabelWidth > chartWidth)
+      targetX = channelX - stopLabelWidth - gap;
+   targetX = MathMax(0, MathMin(targetX, chartWidth - stopLabelWidth));
+
+   int subWindow = 0;
+   datetime targetTime = 0;
+   double targetPrice = 0.0;
+   if(ChartXYToTimePrice(
+         0, targetX, stopY, subWindow, targetTime, targetPrice))
+      ObjectMove(0, stopName, 0, targetTime, targetPrice);
 }
 
 void TurtleIndicatorClearLabels()
 {
    g_turtleIndicatorLabelCount = 0;
+   g_turtleIndicatorLabelsDirty = false;
    ObjectsDeleteAll(0, TURTLE_LABEL_PREFIX);
    g_turtleIndicatorCreatedLabels = 0;
 }
@@ -264,8 +330,11 @@ void TurtleIndicatorClearBuffersFrom(double &enHi[], double &enLo[],
                                      double &stopLine[], double &buy[],
                                      double &sell[], double &addBuy[],
                                      double &addSell[], double &exit[],
-                                     double &exit2[], double &n[],
-                                     double &entryMid[],
+                                     double &addBuy2[], double &addSell2[],
+                                     double &addBuy3[], double &addSell3[],
+                                     double &exit2[], double &exit3[],
+                                     double &exit4[],
+                                     double &n[], double &entryMid[],
                                      int start, int total)
 {
    for(int i = start; i < total; i++)
@@ -274,14 +343,17 @@ void TurtleIndicatorClearBuffersFrom(double &enHi[], double &enLo[],
          stopLine[i] = EMPTY_VALUE;
       buy[i] = sell[i] = addBuy[i] = addSell[i] =
          EMPTY_VALUE;
-      exit[i] = exit2[i] = n[i] = EMPTY_VALUE;
+      addBuy2[i] = addSell2[i] = addBuy3[i] = addSell3[i] =
+         EMPTY_VALUE;
+      exit[i] = n[i] = EMPTY_VALUE;
+      exit2[i] = exit3[i] = exit4[i] = EMPTY_VALUE;
       entryMid[i] = EMPTY_VALUE;
    }
 }
 
 void TurtleIndicatorConfigurePlots()
 {
-   for(int p = 0; p < 13; p++)
+   for(int p = 0; p < 20; p++)
       PlotIndexSetDouble(p, PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
    PlotIndexSetInteger(5, PLOT_ARROW, 233);
@@ -294,8 +366,22 @@ void TurtleIndicatorConfigurePlots()
    PlotIndexSetInteger(8, PLOT_ARROW_SHIFT, 0);
    PlotIndexSetInteger(9, PLOT_ARROW, 251);
    PlotIndexSetInteger(9, PLOT_ARROW_SHIFT, 0);
-   PlotIndexSetInteger(11, PLOT_ARROW, 251);
-   PlotIndexSetInteger(11, PLOT_ARROW_SHIFT, 0);
+   PlotIndexSetInteger(12, PLOT_ARROW, 159);
+   PlotIndexSetInteger(12, PLOT_ARROW_SHIFT, 4);
+   PlotIndexSetInteger(13, PLOT_ARROW, 159);
+   PlotIndexSetInteger(13, PLOT_ARROW_SHIFT, -4);
+   PlotIndexSetInteger(14, PLOT_ARROW, 159);
+   PlotIndexSetInteger(14, PLOT_ARROW_SHIFT, 8);
+   PlotIndexSetInteger(15, PLOT_ARROW, 159);
+   PlotIndexSetInteger(15, PLOT_ARROW_SHIFT, -8);
+   PlotIndexSetInteger(16, PLOT_ARROW, 251);
+   PlotIndexSetInteger(16, PLOT_ARROW_SHIFT, 5);
+   PlotIndexSetInteger(17, PLOT_ARROW, 251);
+   PlotIndexSetInteger(17, PLOT_ARROW_SHIFT, 10);
+   PlotIndexSetInteger(18, PLOT_ARROW, 251);
+   PlotIndexSetInteger(18, PLOT_ARROW_SHIFT, 15);
+   PlotIndexSetInteger(19, PLOT_ARROW, 251);
+   PlotIndexSetInteger(19, PLOT_ARROW_SHIFT, 0);
 }
 
 #endif

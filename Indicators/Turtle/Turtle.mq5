@@ -1,10 +1,10 @@
 //+------------------------------------------------------------------+
 //| Turtle indicator - thin indicator adapter                         |
 //+------------------------------------------------------------------+
-#property version "1.91"
+#property version "1.92"
 #property indicator_chart_window
-#property indicator_buffers 13
-#property indicator_plots 13
+#property indicator_buffers 20
+#property indicator_plots 20
 
 #property indicator_label1 "Entry High"
 #property indicator_type1 DRAW_LINE
@@ -28,8 +28,8 @@
 #property indicator_width4 1
 #property indicator_label5 "Stop 2N"
 #property indicator_type5 DRAW_LINE
-#property indicator_color5 C'233,30,99'
-#property indicator_style5 STYLE_DASH
+#property indicator_color5 C'255,0,0'
+#property indicator_style5 STYLE_SOLID
 #property indicator_width5 1
 #property indicator_label6 "Buy"
 #property indicator_type6 DRAW_ARROW
@@ -53,51 +53,70 @@
 #property indicator_width10 2
 #property indicator_label11 "N"
 #property indicator_type11 DRAW_NONE
-#property indicator_label12 "Exit/Stop 2"
-#property indicator_type12 DRAW_ARROW
-#property indicator_color12 C'255,152,0'
-#property indicator_width12 2
-#property indicator_label13 "Entry Mid"
-#property indicator_type13 DRAW_LINE
-#property indicator_color13 C'180,180,180'
-#property indicator_style13 STYLE_SOLID
-#property indicator_width13 1
+#property indicator_label12 "Entry Mid"
+#property indicator_type12 DRAW_LINE
+#property indicator_color12 C'180,180,180'
+#property indicator_style12 STYLE_SOLID
+#property indicator_width12 1
+#property indicator_label13 "Add Buy 2"
+#property indicator_type13 DRAW_ARROW
+#property indicator_color13 C'38,166,154'
+#property indicator_width13 2
+#property indicator_label14 "Add Sell 2"
+#property indicator_type14 DRAW_ARROW
+#property indicator_color14 C'239,83,80'
+#property indicator_width14 2
+#property indicator_label15 "Add Buy 3"
+#property indicator_type15 DRAW_ARROW
+#property indicator_color15 C'38,166,154'
+#property indicator_width15 2
+#property indicator_label16 "Add Sell 3"
+#property indicator_type16 DRAW_ARROW
+#property indicator_color16 C'239,83,80'
+#property indicator_width16 2
+#property indicator_label17 "Exit/Stop 2"
+#property indicator_type17 DRAW_ARROW
+#property indicator_color17 C'255,152,0'
+#property indicator_width17 2
+#property indicator_label18 "Exit/Stop 3"
+#property indicator_type18 DRAW_ARROW
+#property indicator_color18 C'255,152,0'
+#property indicator_width18 2
+#property indicator_label19 "Exit/Stop 4"
+#property indicator_type19 DRAW_ARROW
+#property indicator_color19 C'255,152,0'
+#property indicator_width19 2
+#property indicator_label20 "OHLC Ambiguous"
+#property indicator_type20 DRAW_ARROW
+#property indicator_color20 C'255,69,0'
+#property indicator_width20 3
 
-#include <Turtle\Engine\TurtleEngine.mqh>
 #include <Turtle\Risk\UnitSizing.mqh>
-#include <Turtle\Indicators\Donchian.mqh>
-#include <Turtle\Indicators\TurtleN.mqh>
 #include <Turtle\Adapter\IndicatorRenderer.mqh>
 #include <Turtle\Adapter\IndicatorReplay.mqh>
 
-input ENUM_TURTLE_EXECUTION_MODE InpExecutionMode =
-   EXECUTION_MODE_PRESENT;
 input ENUM_TURTLE InpSystem = SYSTEM_1;
 input double InpRiskPercent = 1.0;
 input bool InpAlerts = true;
+input bool InpPauseOnAmbiguousOHLC = false;
 input bool InpShowLabels = true;
 input bool InpShowAddLabels = true;
-input bool InpAllowSameBarReversal = true;
 input int InpLabelLookback = 300;
-input bool InpStrictEntryBar = true;
 input int InpFontSize = 8;
 input int InpLabelGapPx = 6;
-input int InpM1RetrySeconds = 2;
-input int InpReplayLookbackDays = 55;
 
 double EnHi[], EnLo[], ExHi[], ExLo[], StopLine[];
-double BuyA[], SellA[], AddBuyA[], AddSellA[], ExitA[], NBuf[], Exit2A[];
+double BuyA[], SellA[], AddBuyA[], AddSellA[], ExitA[], NBuf[];
 double EntryMid[];
+double AddBuy2A[], AddSell2A[], AddBuy3A[], AddSell3A[];
+double Exit2A[], Exit3A[], Exit4A[];
+double AmbiguousA[];
 
 State g_state;
 TurtleParams g_params;
-TurtleIndicatorReplayContext g_replayContext;
 int g_next = 1;
 int g_replayStartIndex = 1;
-datetime g_m1RetryTime = 0;
-string g_m1Status = "Chưa xác minh";
 string g_barReason = "Chưa có sự kiện";
-string g_lastM1Issue = "";
 string g_lastKey = "";
 string g_alerted = "";
 datetime g_alertBar = 0;
@@ -118,12 +137,8 @@ void OnChartEvent(const int id,
 int OnInit()
 {
    g_params.system = InpSystem;
-   g_params.allowSameBarReversal = InpAllowSameBarReversal;
-   g_params.strictEntryBar = InpStrictEntryBar;
    g_params.tick =
       SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
-   g_params.executionPolicy = CONSERVATIVE_BACKTEST;
-   g_params.executionMode = InpExecutionMode;
 
    SetIndexBuffer(0, EnHi);
    SetIndexBuffer(1, EnLo);
@@ -136,64 +151,27 @@ int OnInit()
    SetIndexBuffer(8, AddSellA);
    SetIndexBuffer(9, ExitA);
    SetIndexBuffer(10, NBuf);
-   SetIndexBuffer(11, Exit2A);
-   SetIndexBuffer(12, EntryMid);
+   SetIndexBuffer(11, EntryMid);
+   SetIndexBuffer(12, AddBuy2A);
+   SetIndexBuffer(13, AddSell2A);
+   SetIndexBuffer(14, AddBuy3A);
+   SetIndexBuffer(15, AddSell3A);
+   SetIndexBuffer(16, Exit2A);
+   SetIndexBuffer(17, Exit3A);
+   SetIndexBuffer(18, Exit4A);
+   SetIndexBuffer(19, AmbiguousA);
    TurtleIndicatorConfigurePlots();
 
    IndicatorSetString(
       INDICATOR_SHORTNAME,
-      "Turtle S" + IntegerToString((int)InpSystem) + " v1.91");
-   int retrySeconds =
-      InpM1RetrySeconds < 1 ? 1 : InpM1RetrySeconds;
-   if(!EventSetTimer(retrySeconds))
-      PrintFormat("Turtle: failed to start M1 retry timer (error=%d)",
-                  GetLastError());
+      "Turtle S" + IntegerToString((int)InpSystem) + " v1.92");
    return INIT_SUCCEEDED;
 }
 
 void OnDeinit(const int reason)
 {
-   EventKillTimer();
    TurtleIndicatorClearLabels();
    Comment("");
-}
-
-void OnTimer()
-{
-   if(TurtleReplayIsHistorical(g_replayContext)) return;
-   if(g_m1RetryTime <= 0) return;
-
-   MqlRates retryM1[];
-   ArraySetAsSeries(retryM1, false);
-   datetime retryEnd =
-      g_m1RetryTime +
-      (PeriodSeconds(_Period) > 0
-       ? PeriodSeconds(_Period) - 1
-       : 86400);
-   int copied = CopyRates(
-      _Symbol, PERIOD_M1,
-      g_m1RetryTime, retryEnd, retryM1);
-   if(copied >= 0)
-   {
-      PrintFormat("Turtle M1 retry: %s | CopyRates=%d",
-                  TimeToString(g_m1RetryTime,
-                               TIME_DATE | TIME_MINUTES),
-                  copied);
-      ZeroMemory(g_state);
-      g_next = g_replayStartIndex;
-      g_lastM1Issue = "";
-      ChartRedraw(0);
-   }
-}
-
-void ReportM1Issue()
-{
-   if(g_lastM1Issue == g_m1Status) return;
-   string message =
-      _Symbol + ": Turtle M1 replay bị chặn | " + g_m1Status;
-   Print(message);
-   if(InpAlerts) Alert(message);
-   g_lastM1Issue = g_m1Status;
 }
 
 int OnCalculate(const int rates_total,
@@ -219,16 +197,9 @@ int OnCalculate(const int rates_total,
    {
       TurtleIndicatorClearLabels();
       ZeroMemory(g_state);
-      TurtleReplayInitialize(
-         g_replayContext, g_params, time,
-         rates_total, InpReplayLookbackDays);
-      g_replayStartIndex =
-         g_replayContext.replayStartIndex;
-      g_next = g_replayContext.nextIndex;
-      g_m1Status = g_replayContext.status;
+      g_replayStartIndex = MathMax(1, FAILSAFE);
+      g_next = g_replayStartIndex;
       g_barReason = "Chưa có sự kiện";
-      g_lastM1Issue = "";
-      g_m1RetryTime = 0;
       NBuf[0] = EMPTY_VALUE;
    }
 
@@ -244,88 +215,47 @@ int OnCalculate(const int rates_total,
             i, high, low, close, g_params,
             EnHi, EnLo, ExHi, ExLo, StopLine,
             BuyA, SellA, AddBuyA, AddSellA,
-            ExitA, Exit2A, NBuf, EntryMid);
+            ExitA, AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
+            Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid);
    }
 
-   int before = g_turtleIndicatorLabelCount;
    while(g_next < rates_total - 1)
    {
-      bool stepped =
-         TurtleReplayIsHistorical(g_replayContext)
-         ? TurtleIndicatorReplayHistorical(
-              g_state, g_params, g_next, rates_total,
-              time, open, high, low, close,
-              EnHi, EnLo, ExHi, ExLo, StopLine,
-              BuyA, SellA, AddBuyA, AddSellA,
-              ExitA, Exit2A, NBuf, EntryMid,
-              g_m1Status, g_barReason,
-              InpShowLabels, InpShowAddLabels)
-         : TurtleIndicatorReplayPresent(
-              g_state, g_params, g_next, rates_total,
-              time, open, high, low, close,
-              EnHi, EnLo, ExHi, ExLo, StopLine,
-              BuyA, SellA, AddBuyA, AddSellA,
-              ExitA, Exit2A, NBuf, EntryMid,
-              g_m1RetryTime, g_m1Status, g_barReason,
-              InpShowLabels, InpShowAddLabels,
-              InpLabelLookback);
-      if(!stepped) break;
-      g_next++;
-   }
-
-   if(first || g_turtleIndicatorLabelCount != before)
-      TurtleIndicatorLayoutLabels(
-         InpShowLabels, InpFontSize, InpLabelGapPx);
-
-   if(g_next < rates_total - 1)
-   {
-      for(int i = g_next; i < rates_total - 1; i++)
-         TurtleIndicatorReplayDisplayOnly(
-            i, high, low, close, g_params,
-            EnHi, EnLo, ExHi, ExLo, StopLine,
-            BuyA, SellA, AddBuyA, AddSellA,
-            ExitA, Exit2A, NBuf, EntryMid);
-      TurtleIndicatorReplayDisplayOnly(
-         rates_total - 1, high, low, close, g_params,
+      TurtleIndicatorReplayOHLC(
+         g_state, g_params, g_next, rates_total,
+         time, open, high, low, close,
          EnHi, EnLo, ExHi, ExLo, StopLine,
          BuyA, SellA, AddBuyA, AddSellA,
-         ExitA, Exit2A, NBuf, EntryMid);
-      ReportM1Issue();
-      Comment("Turtle | Replay dừng: ", g_m1Status,
-              "\nChỉ hiển thị kênh/N; không tạo state hoặc tín hiệu mới.");
-      return rates_total;
+         ExitA, AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
+         Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid,
+         g_barReason,
+         InpShowLabels, InpShowAddLabels, InpLabelLookback,
+         InpPauseOnAmbiguousOHLC);
+      g_next++;
    }
 
    int last = rates_total - 1;
    State live = g_state;
-   bool currentProcessed =
-      TurtleReplayIsHistorical(g_replayContext)
-      ? TurtleIndicatorReplayHistorical(
-           live, g_params, last, rates_total,
-           time, open, high, low, close,
-           EnHi, EnLo, ExHi, ExLo, StopLine,
-           BuyA, SellA, AddBuyA, AddSellA,
-           ExitA, Exit2A, NBuf, EntryMid,
-           g_m1Status, g_barReason,
-           InpShowLabels, InpShowAddLabels)
-      : TurtleIndicatorReplayPresent(
-           live, g_params, last, rates_total,
-           time, open, high, low, close,
-           EnHi, EnLo, ExHi, ExLo, StopLine,
-           BuyA, SellA, AddBuyA, AddSellA,
-           ExitA, Exit2A, NBuf, EntryMid,
-           g_m1RetryTime, g_m1Status, g_barReason,
-           InpShowLabels, InpShowAddLabels,
-           InpLabelLookback);
-   if(!currentProcessed)
-   {
-      ReportM1Issue();
-      Comment("Turtle | Trạng thái lịch sử đã xác minh; nến hiện tại chưa được xử lý: ",
-              g_m1Status);
-      return rates_total;
-   }
+   TurtleIndicatorReplayOHLC(
+      live, g_params, last, rates_total,
+      time, open, high, low, close,
+      EnHi, EnLo, ExHi, ExLo, StopLine,
+      BuyA, SellA, AddBuyA, AddSellA,
+      ExitA, AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
+      Exit2A, Exit3A, Exit4A, AmbiguousA, NBuf, EntryMid,
+      g_barReason,
+      InpShowLabels, InpShowAddLabels, InpLabelLookback,
+      InpPauseOnAmbiguousOHLC);
 
-   if(InpShowLabels)
+   if(InpLabelLookback > 0)
+      TurtleIndicatorPruneLabels(
+         time[MathMax(0, last - InpLabelLookback + 1)]);
+
+   if(first || g_turtleIndicatorLabelsDirty)
+      TurtleIndicatorLayoutLabels(
+         InpShowLabels, InpFontSize, InpLabelGapPx);
+
+   if(InpShowLabels && !live.replayPaused)
    {
       string channelName =
          InpSystem == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D";
@@ -348,8 +278,11 @@ int OnCalculate(const int rates_total,
             DoubleToString(live.stop[live.units - 1], _Digits),
             TurtleIndicatorDirColor(live.dir),
             ANCHOR_LEFT, InpShowLabels, InpFontSize);
-      else
-         ObjectDelete(0, TURTLE_LABEL_PREFIX + "LIVE_SL");
+   }
+   else
+   {
+      ObjectDelete(0, TURTLE_LABEL_PREFIX + "LIVE_CH");
+      ObjectDelete(0, TURTLE_LABEL_PREFIX + "LIVE_SL");
    }
    TurtleIndicatorLayoutLiveLabels(
       InpShowLabels, InpFontSize, InpLabelGapPx);
@@ -358,19 +291,34 @@ int OnCalculate(const int rates_total,
    string side =
       live.dir > 0 ? "LONG" :
       (live.dir < 0 ? "SHORT" : "FLAT");
+   string stateSummary =
+      live.replayPaused
+      ? "REPLAY PAUSED | last " + side + " " +
+        IntegerToString(live.units) + " Unit"
+      : side + " " + IntegerToString(live.units) + " Unit";
    string info = StringFormat(
-      "Turtle S%d | %s %d Unit | N=%s | 1 Unit=%.2f lot | Lbl=%d",
-      (int)InpSystem, side, live.units,
+      "Turtle S%d | %s | N=%s | 1 Unit=%.2f lot | Lbl=%d",
+      (int)InpSystem, stateSummary,
       DoubleToString(n, _Digits),
       TurtleUnitLots(
          _Symbol, live.dir != 0 ? live.n : n,
          AccountInfoDouble(ACCOUNT_EQUITY),
          InpRiskPercent),
       g_turtleIndicatorCreatedLabels);
-   info += "\nTrình tự khớp: " + g_m1Status;
-   if(TurtleReplayIsHistorical(g_replayContext))
-      info += "\nHISTORICAL visualization: OHLC-only, không xác nhận fill";
-   if(live.dir != 0)
+   info += "\nVisualization: OHLC-only, không xác nhận fill";
+   if(live.replayPaused)
+   {
+      string pauseDate = "unknown";
+      if(live.replayPauseIndex >= 0 &&
+         live.replayPauseIndex < rates_total)
+         pauseDate = TimeToString(
+            time[live.replayPauseIndex], TIME_DATE);
+      info += "\nReplay dừng do OHLC mơ hồ tại " + pauseDate +
+              "; state cuối chỉ là state trước nến này.";
+   }
+   else
+      info += "\n" + g_barReason;
+   if(live.dir != 0 && !live.replayPaused)
       info += " | STP=" +
               DoubleToString(live.stop[live.units - 1], _Digits);
    if(_Period != PERIOD_D1)
@@ -389,8 +337,7 @@ int OnCalculate(const int rates_total,
       StringFind(g_alerted, "|" + key + "|") < 0)
    {
       Alert(_Symbol, ": Turtle ", side, " ", live.units,
-            " Unit | ", g_barReason,
-            " | M1: ", g_m1Status);
+            " Unit | ", g_barReason);
       g_alerted += key + "|";
    }
    g_lastKey = key;

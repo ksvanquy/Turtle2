@@ -10,14 +10,33 @@ void OnStart()
              2.0, 0.01, 0.1, 0.01, 100.0), 0.1);
    CheckNear("TC006_tick_size_used", TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
              1.0, 0.02, 0.1, 0.01, 100.0), 0.5);
+   double lotsFor1N = TurtleUnitLotsFromSpec(1.0, 10000.0, 1.0,
+             1.0, 0.01, 0.1, 0.01, 100.0);
+   double lotsFor2N = TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
+             1.0, 0.01, 0.1, 0.01, 100.0);
    CheckNear("TC006_2N_lots_are_half_of_1N_lots",
-             TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
-             1.0, 0.01, 0.1, 0.01, 100.0),
-             0.5 / 2.0);
+             lotsFor2N, lotsFor1N * 0.5);
    CheckNear("TC007_below_minimum", TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
              1.0, 0.01, 0.1, 0.6, 100.0), 0.0);
    CheckNear("TC007_maximum_cap", TurtleUnitLotsFromSpec(0.1, 10000.0, 1.0,
              1.0, 0.01, 0.1, 0.01, 0.4), 0.4);
+   CheckNear("TC009_zero_capital", TurtleUnitLotsFromSpec(2.0, 0.0, 1.0,
+             1.0, 0.01, 0.1, 0.01, 100.0), 0.0);
+   CheckNear("TC009_negative_capital", TurtleUnitLotsFromSpec(2.0, -10000.0, 1.0,
+             1.0, 0.01, 0.1, 0.01, 100.0), 0.0);
+   CheckNear("TC009_zero_risk_percent", TurtleUnitLotsFromSpec(2.0, 10000.0, 0.0,
+             1.0, 0.01, 0.1, 0.01, 100.0), 0.0);
+   CheckNear("TC009_negative_risk_percent", TurtleUnitLotsFromSpec(2.0, 10000.0, -1.0,
+             1.0, 0.01, 0.1, 0.01, 100.0), 0.0);
+   CheckNear("TC009_minimum_not_aligned_to_step",
+             TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
+             1.0, 0.01, 0.1, 0.25, 100.0), 0.0);
+   CheckNear("TC010_maximum_below_minimum",
+             TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
+             1.0, 0.01, 0.1, 0.6, 0.4), 0.0);
+   CheckNear("TC010_maximum_not_aligned_to_step",
+             TurtleUnitLotsFromSpec(0.1, 10000.0, 1.0,
+             1.0, 0.01, 0.1, 0.01, 0.45), 0.4);
 
    double tv = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE_LOSS);
    double ts = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);

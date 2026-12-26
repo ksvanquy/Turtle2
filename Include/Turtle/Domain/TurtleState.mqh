@@ -19,34 +19,45 @@ struct State
    int          units;
    bool         reduced;
    bool         isFailsafe;
+   bool         replayPaused;
+   int          replayPauseIndex;
    double       n;
    double       lastFill;
    double       stop[4];
    VirtualState virt;
 };
 
+struct TurtleAddEvent
+{
+   int    direction;
+   double price;
+   int    units;
+};
+
+struct TurtleExitEvent
+{
+   int    direction;
+   double price;
+   bool   byStop;
+   bool   byChannel;
+   int    unitsLeft;
+};
+
 struct TurtleBar
 {
    double enHi, enLo, exHi, exLo;
+   bool   ambiguous;
+   bool   replayPaused;
 
    int    entryDir;
    double entryPx;
    bool   entryFailsafe;
 
-   int    addDir;        // chỉ giữ lần nhồi cuối trên nến
-   double addPx;
-   int    addUnits;      // tổng Unit sau lần nhồi
+   int    addCount;
+   TurtleAddEvent adds[4];
 
-   int    exitDir;       // thoát của vị thế đang giữ
-   double exitPx;
-   bool   exitByStop;
-   bool   exitByChannel;
-   int    exitUnitsLeft;
-
-   int    exit2Dir;      // lệnh vừa đảo chiều bị stop ngay
-   double exit2Px;
-   int    exit2UnitsLeft;
-   bool   exit2ByChannel;
+   int    exitCount;
+   TurtleExitEvent exits[4];
 };
 
 #endif

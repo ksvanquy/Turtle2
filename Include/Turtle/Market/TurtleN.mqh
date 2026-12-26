@@ -1,5 +1,5 @@
-#ifndef TURTLE_INDICATORS_TURTLE_N_MQH
-#define TURTLE_INDICATORS_TURTLE_N_MQH
+#ifndef TURTLE_MARKET_TURTLE_N_MQH
+#define TURTLE_MARKET_TURTLE_N_MQH
 
 #include <Turtle\Domain\TurtleRules.mqh>
 

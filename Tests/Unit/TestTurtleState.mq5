@@ -12,6 +12,8 @@ void OnStart()
          state.units == 0 &&
          !state.reduced &&
          !state.isFailsafe &&
+         !state.replayPaused &&
+         state.replayPauseIndex == 0 &&
          state.n == 0.0 &&
          state.lastFill == 0.0);
 
@@ -27,12 +29,10 @@ void OnStart()
    ZeroMemory(bar);
    Check("TC019_bar_defaults",
          bar.entryDir == 0 &&
-         bar.addDir == 0 &&
-         bar.exitDir == 0 &&
-         bar.exit2Dir == 0 &&
-         !bar.exitByStop &&
-         !bar.exitByChannel &&
-         !bar.exit2ByChannel);
+         bar.addCount == 0 &&
+         bar.exitCount == 0 &&
+         !bar.ambiguous &&
+         !bar.replayPaused);
 
    PrintFormat("TestTurtleState: %d passed, %d failed",
                g_passed, g_failed);

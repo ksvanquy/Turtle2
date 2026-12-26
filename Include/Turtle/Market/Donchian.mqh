@@ -1,5 +1,5 @@
-#ifndef TURTLE_INDICATORS_DONCHIAN_MQH
-#define TURTLE_INDICATORS_DONCHIAN_MQH
+#ifndef TURTLE_MARKET_DONCHIAN_MQH
+#define TURTLE_MARKET_DONCHIAN_MQH
 
 double HH(const double &h[], int i, int len) { return h[ArrayMaximum(h, i - len, len)]; }
 
