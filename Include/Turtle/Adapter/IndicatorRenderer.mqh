@@ -130,6 +130,14 @@ int TurtleIndicatorLabelY(int anchorY, bool below,
    return anchorY + (below ? offset : -offset);
 }
 
+void TurtleIndicatorRestoreLabelAnchor(
+   const TurtleIndicatorLabel &label)
+{
+   string name = TURTLE_LABEL_PREFIX + label.key;
+   if(ObjectFind(0, name) >= 0)
+      ObjectMove(0, name, 0, label.t, label.price);
+}
+
 void TurtleIndicatorLayoutLabels(bool showLabels, int fontSize, int labelGapPx)
 {
    if(!showLabels || g_turtleIndicatorLabelCount == 0) return;
@@ -156,8 +164,13 @@ void TurtleIndicatorLayoutLabels(bool showLabels, int fontSize, int labelGapPx)
       int anchorX = 0, anchorY = 0;
       if(!ChartTimePriceToXY(
             0, 0, g_turtleIndicatorLabels[k].t,
-            g_turtleIndicatorLabels[k].price, anchorX, anchorY))
+            g_turtleIndicatorLabels[k].price, anchorX, anchorY) ||
+         anchorX < 0 || anchorX >= chartWidth ||
+         anchorY < 0 || anchorY >= chartHeight)
+      {
+         TurtleIndicatorRestoreLabelAnchor(g_turtleIndicatorLabels[k]);
          continue;
+      }
 
       uint width = 0, height = 0;
       TextGetSize(g_turtleIndicatorLabels[k].text, width, height);
@@ -214,7 +227,10 @@ void TurtleIndicatorLayoutLabels(bool showLabels, int fontSize, int labelGapPx)
       if(!ChartXYToTimePrice(
             0, left, top + labelHeight / 2, subWindow,
             labelTime, labelPrice))
+      {
+         TurtleIndicatorRestoreLabelAnchor(g_turtleIndicatorLabels[k]);
          continue;
+      }
 
       TurtleIndicatorPutText(
          g_turtleIndicatorLabels[k].key,
@@ -290,8 +306,15 @@ void TurtleIndicatorLayoutLiveLabels(bool showLabels, int fontSize,
    if(!ChartTimePriceToXY(
          0, 0, channelTime, channelPrice, channelX, channelY) ||
       !ChartTimePriceToXY(
-         0, 0, channelTime, stopPrice, stopX, stopY))
+         0, 0, channelTime, stopPrice, stopX, stopY) ||
+      channelX < 0 || channelX >= chartWidth ||
+      channelY < 0 || channelY >= chartHeight ||
+      stopX < 0 || stopX >= chartWidth ||
+      stopY < 0 || stopY >= chartHeight)
+   {
+      ObjectMove(0, stopName, 0, channelTime, stopPrice);
       return;
+   }
 
    int minimumGap =
       (int)((channelHeight + stopHeight) / 2) +
@@ -315,6 +338,8 @@ void TurtleIndicatorLayoutLiveLabels(bool showLabels, int fontSize,
    if(ChartXYToTimePrice(
          0, targetX, stopY, subWindow, targetTime, targetPrice))
       ObjectMove(0, stopName, 0, targetTime, targetPrice);
+   else
+      ObjectMove(0, stopName, 0, channelTime, stopPrice);
 }
 
 void TurtleIndicatorClearLabels()
