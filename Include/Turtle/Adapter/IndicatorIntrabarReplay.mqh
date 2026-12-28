@@ -1,40 +1,29 @@
-#ifndef TURTLE_ADAPTER_INDICATOR_H1_REPLAY_MQH
-#define TURTLE_ADAPTER_INDICATOR_H1_REPLAY_MQH
+#ifndef TURTLE_ADAPTER_INDICATOR_INTRABAR_REPLAY_MQH
+#define TURTLE_ADAPTER_INDICATOR_INTRABAR_REPLAY_MQH
 
 #include <Turtle\Replay\TurtleOHLCReplay.mqh>
 
-#define TURTLE_H1_REPLAY_PENDING -1
-#define TURTLE_H1_REPLAY_FALLBACK 0
-#define TURTLE_H1_REPLAY_USED 1
+#define TURTLE_INTRABAR_REPLAY_PENDING -1
+#define TURTLE_INTRABAR_REPLAY_FALLBACK 0
+#define TURTLE_INTRABAR_REPLAY_USED 1
 
-bool TurtleIndicatorH1SeriesSynchronized()
+bool TurtleIndicatorIntrabarSeriesSynchronized(
+   ENUM_TIMEFRAMES timeframe)
 {
    long synchronized = 0;
    if(!SeriesInfoInteger(
-         _Symbol, PERIOD_H1, SERIES_SYNCHRONIZED, synchronized))
+         _Symbol, timeframe, SERIES_SYNCHRONIZED, synchronized))
       return false;
    return synchronized != 0;
 }
 
-bool TurtleIndicatorH1ReplayIsReady()
+bool TurtleIndicatorIntrabarReplayIsReady(
+   ENUM_TIMEFRAMES timeframe)
 {
-   return TurtleIndicatorH1SeriesSynchronized();
+   return TurtleIndicatorIntrabarSeriesSynchronized(timeframe);
 }
 
 int TurtleIndicatorIntrabarReplayRates(
-   const State &stateBefore,
-   State &stateAfter,
-   const TurtleParams &params,
-   datetime d1Time,
-   double d1High, double d1Low,
-   double n,
-   double failsafeHi, double failsafeLo,
-   const TurtleBar &d1Bar,
-   const MqlRates &rates[],
-   int ratesCount,
-   TurtleBar &dayBar);
-
-int TurtleIndicatorH1ReplayRates(
    const State &stateBefore,
    State &stateAfter,
    const TurtleParams &params,
@@ -88,7 +77,8 @@ void TurtleIndicatorIntrabarAppendEvents(
    }
 }
 
-int TurtleIndicatorH1Replay(
+int TurtleIndicatorIntrabarReplay(
+   ENUM_TIMEFRAMES timeframe,
    const State &stateBefore,
    State &stateAfter,
    const TurtleParams &params,
@@ -103,37 +93,18 @@ int TurtleIndicatorH1Replay(
       d1Time + PeriodSeconds(PERIOD_D1) - 1;
    MqlRates rates[];
    int copied = CopyRates(
-      _Symbol, PERIOD_H1, d1Time, endTime, rates);
+      _Symbol, timeframe, d1Time, endTime, rates);
 
-   if(!TurtleIndicatorH1SeriesSynchronized())
-      return TURTLE_H1_REPLAY_PENDING;
+   if(!TurtleIndicatorIntrabarSeriesSynchronized(timeframe))
+      return TURTLE_INTRABAR_REPLAY_PENDING;
    if(copied <= 0)
-      return TURTLE_H1_REPLAY_FALLBACK;
+      return TURTLE_INTRABAR_REPLAY_FALLBACK;
    ArraySetAsSeries(rates, false);
 
-   return TurtleIndicatorH1ReplayRates(
-      stateBefore, stateAfter, params, d1Time,
-      d1High, d1Low, n, failsafeHi, failsafeLo,
-      d1Bar, rates, copied, dayBar);
-}
-
-int TurtleIndicatorH1ReplayRates(
-   const State &stateBefore,
-   State &stateAfter,
-   const TurtleParams &params,
-   datetime d1Time,
-   double d1High, double d1Low,
-   double n,
-   double failsafeHi, double failsafeLo,
-   const TurtleBar &d1Bar,
-   const MqlRates &rates[],
-   int ratesCount,
-   TurtleBar &dayBar)
-{
    return TurtleIndicatorIntrabarReplayRates(
       stateBefore, stateAfter, params, d1Time,
       d1High, d1Low, n, failsafeHi, failsafeLo,
-      d1Bar, rates, ratesCount, dayBar);
+      d1Bar, rates, copied, dayBar);
 }
 
 int TurtleIndicatorIntrabarReplayRates(
@@ -164,10 +135,10 @@ int TurtleIndicatorIntrabarReplayRates(
    }
 
    if(count == 0)
-      return TURTLE_H1_REPLAY_FALLBACK;
+      return TURTLE_INTRABAR_REPLAY_FALLBACK;
    if(MathAbs(aggregateHigh - d1High) > params.tick + 1e-10 ||
       MathAbs(aggregateLow - d1Low) > params.tick + 1e-10)
-      return TURTLE_H1_REPLAY_FALLBACK;
+      return TURTLE_INTRABAR_REPLAY_FALLBACK;
 
    double open[], high[], low[], close[];
    if(ArrayResize(open, count) != count ||
@@ -176,7 +147,7 @@ int TurtleIndicatorIntrabarReplayRates(
       ArrayResize(close, count) != count)
    {
       Print("IndicatorIntrabarReplay: unable to allocate sub-bar price arrays");
-      return TURTLE_H1_REPLAY_FALLBACK;
+      return TURTLE_INTRABAR_REPLAY_FALLBACK;
    }
 
    int target = 0;
@@ -209,7 +180,7 @@ int TurtleIndicatorIntrabarReplayRates(
    }
 
    stateAfter = replayState;
-   return TURTLE_H1_REPLAY_USED;
+   return TURTLE_INTRABAR_REPLAY_USED;
 }
 
 #endif

@@ -1,7 +1,7 @@
 #property script_show_inputs
 
 #include "..\TestSupport.mqh"
-#include <Turtle\Adapter\IndicatorM1Replay.mqh>
+#include <Turtle\Adapter\IndicatorIntrabarReplay.mqh>
 
 void OnStart()
 {
@@ -49,12 +49,12 @@ void OnStart()
    d1Bar.exLo = 80.0;
 
    TurtleBar result;
-   int status = TurtleIndicatorM1ReplayRates(
+   int status = TurtleIndicatorIntrabarReplayRates(
       before, after, params, day, 105.0, 89.0,
       10.0, 120.0, 80.0, d1Bar,
       rates, ArraySize(rates), result);
    Check("TC302_m1_replay_uses_sequential_bars_and_d1_levels",
-         status == TURTLE_M1_REPLAY_USED &&
+         status == TURTLE_INTRABAR_REPLAY_USED &&
          after.dir == 1 &&
          after.units == 1 &&
          result.entryCount == 1 &&
@@ -64,12 +64,12 @@ void OnStart()
    State unchanged;
    unchanged = before;
    TurtleBar fallbackBar;
-   status = TurtleIndicatorM1ReplayRates(
+   status = TurtleIndicatorIntrabarReplayRates(
       before, unchanged, params, day, 105.02, 89.0,
       10.0, 120.0, 80.0, d1Bar,
       rates, ArraySize(rates), fallbackBar);
    Check("TC303_m1_replay_falls_back_when_daily_high_differs",
-         status == TURTLE_M1_REPLAY_FALLBACK &&
+         status == TURTLE_INTRABAR_REPLAY_FALLBACK &&
          unchanged.dir == before.dir &&
          unchanged.units == before.units);
 

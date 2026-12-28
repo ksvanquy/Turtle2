@@ -90,8 +90,7 @@
 #include <Turtle\Adapter\IndicatorBuffers.mqh>
 #include <Turtle\Adapter\DrawingManager.mqh>
 #include <Turtle\Adapter\IndicatorReplay.mqh>
-#include <Turtle\Adapter\IndicatorH1Replay.mqh>
-#include <Turtle\Adapter\IndicatorM1Replay.mqh>
+#include <Turtle\Adapter\IndicatorIntrabarReplay.mqh>
 
 input ENUM_TURTLE InpSystem = SYSTEM_1;
 input double InpRiskPercent = 1.0;
@@ -167,13 +166,13 @@ void TurtleIndicatorMarkM1Pending(datetime d1Time)
 bool TurtleIndicatorHasReadyPendingH1()
 {
    return ArraySize(g_h1PendingTimes) > 0 &&
-          TurtleIndicatorH1ReplayIsReady();
+          TurtleIndicatorIntrabarReplayIsReady(PERIOD_H1);
 }
 
 bool TurtleIndicatorHasReadyPendingM1()
 {
    return ArraySize(g_m1PendingTimes) > 0 &&
-          TurtleIndicatorM1ReplayIsReady();
+          TurtleIndicatorIntrabarReplayIsReady(PERIOD_M1);
 }
 
 int TurtleIndicatorFirstReadyPendingIndex(
@@ -281,37 +280,39 @@ void TurtleIndicatorReplayD1WithIntrabar(
       State h1State;
       h1State = stateBefore;
       TurtleBar h1Bar;
-      int h1Result = TurtleIndicatorH1Replay(
+      int h1Result = TurtleIndicatorIntrabarReplay(
+         PERIOD_H1,
          stateBefore, h1State, params, time[i],
          high[i], low[i], n[i - 1],
          HH(high, i, FAILSAFE), LL(low, i, FAILSAFE),
          d1Bar, h1Bar);
-      if(h1Result == TURTLE_H1_REPLAY_USED)
+      if(h1Result == TURTLE_INTRABAR_REPLAY_USED)
       {
          d1State = h1State;
          d1Bar = h1Bar;
       }
 
-      if(h1Result != TURTLE_H1_REPLAY_USED || h1Bar.assumed)
+      if(h1Result != TURTLE_INTRABAR_REPLAY_USED || h1Bar.assumed)
       {
          State m1State;
          m1State = stateBefore;
          TurtleBar m1Bar;
-         int m1Result = TurtleIndicatorM1Replay(
+         int m1Result = TurtleIndicatorIntrabarReplay(
+            PERIOD_M1,
             stateBefore, m1State, params, time[i],
             high[i], low[i], n[i - 1],
             HH(high, i, FAILSAFE), LL(low, i, FAILSAFE),
             d1Bar, m1Bar);
-         if(m1Result == TURTLE_M1_REPLAY_USED)
+         if(m1Result == TURTLE_INTRABAR_REPLAY_USED)
          {
             d1State = m1State;
             d1Bar = m1Bar;
          }
          else
          {
-            if(h1Result == TURTLE_H1_REPLAY_PENDING)
+            if(h1Result == TURTLE_INTRABAR_REPLAY_PENDING)
                TurtleIndicatorMarkH1Pending(time[i]);
-            if(m1Result == TURTLE_M1_REPLAY_PENDING)
+            if(m1Result == TURTLE_INTRABAR_REPLAY_PENDING)
                TurtleIndicatorMarkM1Pending(time[i]);
          }
       }
