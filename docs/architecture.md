@@ -35,10 +35,14 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
   `CopyRates` theo timeframe được truyền vào; chuyển rates cho replay logic.
   Khi series cần thiết tải muộn, indicator replay lại từ checkpoint trước ngày
   đang chờ.
+- `IndicatorReplayController.mqh`: giữ state/checkpoint, điều phối replay D1
+  cùng refinement H1/M1 và tìm lại bar cần replay khi series tải muộn.
+- `IndicatorStatus.mqh`: tạo nhãn live, cập nhật Comment và phát alert; sizing
+  lot hiển thị dùng `UnitSizing.mqh`.
 - `IndicatorPresentation.mqh`: kiểu dữ liệu trung gian cho giá trị plot và ý định
   hiển thị nhãn.
-- `IndicatorBuffers.mqh`: cấu hình plot và map presentation data vào indicator
-  buffers. Indicator buffers là một cơ chế hiển thị riêng.
+- `IndicatorBuffers.mqh`: bind indicator buffers, cấu hình plot và map
+  presentation data vào buffers. Indicator buffers là một cơ chế hiển thị riêng.
 
 ## MT5 Drawing Engine
 
@@ -78,9 +82,11 @@ Replay -> Domain + Market
 TurtleIndicatorIntrabarReplay(timeframe)
   -> CopyRates -> TurtleIntrabarReplayRates -> TurtleOHLCReplay
 H1 replay -> M1 replay when unavailable or still assumed
+IndicatorReplayController -> replay checkpoints and pending refinement
 IndicatorReplay -> Presentation Data
 Presentation Data -> IndicatorBuffers -> Indicator plots
 Presentation Data -> Turtle Drawing Adapter -> MT5DrawingEngine v1.0
+IndicatorStatus -> live labels + Comment + alerts
 MT5DrawingEngine -> Registry + Layout + Lifecycle
 MT5DrawingEngine -> native Chart Objects
 Indicator -> Adapter + Risk
@@ -91,6 +97,7 @@ Include public entry point bằng `<MT5DrawingEngine\MT5DrawingEngine.mqh>`.
 indicator/includes vào thư mục MQL5; script cũng dọn các wrapper Turtle và thư mục
 version cũ đã được loại bỏ khỏi source.
 
-Indicator entry point chỉ nối tham số chart với adapter. Không có broker, order
-hay execution-evidence; M1 chỉ refine thứ tự OHLC lịch sử của các nến D1 đang
-có giả định.
+`Turtle.mq5` giữ callback MT5 và điều phối lượt tính; replay/checkpoint, hiển thị
+trạng thái và bind/map indicator buffers nằm trong các module tương ứng.
+Indicator không có broker, order hay execution-evidence; M1 chỉ refine thứ tự
+OHLC lịch sử của các nến D1 đang có giả định.

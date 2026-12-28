@@ -94,4 +94,38 @@ void TurtleIndicatorBuffersConfigurePlots()
    PlotIndexSetInteger(18, PLOT_ARROW_SHIFT, 0);
 }
 
+void TurtleIndicatorBuffersBind(
+   double &enHi[], double &enLo[],
+   double &exHi[], double &exLo[],
+   double &stopLine[], double &buy[],
+   double &sell[], double &addBuy[],
+   double &addSell[], double &exit[],
+   double &n[],
+   double &addBuy2[], double &addSell2[],
+   double &addBuy3[], double &addSell3[],
+   double &exit2[], double &exit3[], double &exit4[],
+   double &assumed[])
+{
+   SetIndexBuffer(0, enHi);
+   SetIndexBuffer(1, enLo);
+   SetIndexBuffer(2, exHi);
+   SetIndexBuffer(3, exLo);
+   SetIndexBuffer(4, stopLine);
+   SetIndexBuffer(5, buy);
+   SetIndexBuffer(6, sell);
+   SetIndexBuffer(7, addBuy);
+   SetIndexBuffer(8, addSell);
+   SetIndexBuffer(9, exit);
+   SetIndexBuffer(10, n);
+   SetIndexBuffer(11, addBuy2);
+   SetIndexBuffer(12, addSell2);
+   SetIndexBuffer(13, addBuy3);
+   SetIndexBuffer(14, addSell3);
+   SetIndexBuffer(15, exit2);
+   SetIndexBuffer(16, exit3);
+   SetIndexBuffer(17, exit4);
+   SetIndexBuffer(18, assumed);
+   TurtleIndicatorBuffersConfigurePlots();
+}
+
 #endif
