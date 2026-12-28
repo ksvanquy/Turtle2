@@ -7,6 +7,43 @@
 string g_lastKey = "";
 string g_alerted = "";
 datetime g_alertBar = 0;
+double g_liveExitPrice = EMPTY_VALUE;
+bool g_liveExitBlinking = false;
+bool g_liveExitBlinkPhase = false;
+ulong g_liveExitBlinkUntil = 0;
+
+string TurtleIndicatorLiveExitText(
+   ENUM_TURTLE system,
+   double channelPrice)
+{
+   string channelName =
+      system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D";
+   return channelName + " " +
+          DoubleToString(channelPrice, _Digits);
+}
+
+void TurtleIndicatorBlinkLiveExit()
+{
+   if(!g_liveExitBlinking)
+   {
+      TurtleDrawingManagerBlinkLabel(
+         "LIVE_CH", true, clrYellow, C'255,245,157');
+      return;
+   }
+
+   if((ulong)GetTickCount() >= g_liveExitBlinkUntil)
+   {
+      g_liveExitBlinking = false;
+      TurtleDrawingManagerBlinkLabel(
+         "LIVE_CH", true, clrYellow, C'255,245,157');
+      return;
+   }
+
+   g_liveExitBlinkPhase = !g_liveExitBlinkPhase;
+   TurtleDrawingManagerBlinkLabel(
+      "LIVE_CH", g_liveExitBlinkPhase,
+      clrYellow, C'255,245,157');
+}
 
 void TurtleIndicatorUpdateLiveStatus(
    const State &live,
@@ -34,19 +71,24 @@ void TurtleIndicatorUpdateLiveStatus(
    TurtlePresentationReset(presentation);
    if(showLabels)
    {
-      string channelName =
-         system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D";
       double channelPrice =
          live.dir < 0 ? exitHigh[last] : exitLow[last];
+      if(channelPrice != EMPTY_VALUE && channelPrice > 0)
+      {
+         if(g_liveExitPrice != EMPTY_VALUE &&
+            MathAbs(channelPrice - g_liveExitPrice) > _Point * 0.5)
+         {
+            g_liveExitBlinking = true;
+            g_liveExitBlinkUntil = (ulong)GetTickCount() + 3000;
+         }
+         g_liveExitPrice = channelPrice;
+      }
       if(channelPrice != EMPTY_VALUE && channelPrice > 0)
          TurtlePresentationAddLabel(
             presentation, "LIVE_CH", time[last], channelPrice,
             false,
-            channelName + " " +
-            DoubleToString(channelPrice, _Digits),
-            live.dir != 0
-            ? TurtlePresentationDirColor(live.dir)
-            : TURTLE_CLR_EXIT);
+            TurtleIndicatorLiveExitText(system, channelPrice),
+            clrYellow);
       if(live.dir != 0)
          TurtlePresentationAddLabel(
             presentation, "LIVE_SL", time[last],

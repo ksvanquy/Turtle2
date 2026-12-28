@@ -2,6 +2,7 @@
 
 #include "..\TestSupport.mqh"
 #include <Turtle\Adapter\DrawingManager.mqh>
+#include <Turtle\Adapter\IndicatorStatus.mqh>
 
 void OnStart()
 {
@@ -17,6 +18,9 @@ void OnStart()
          TurtlePresentationDirColor(1) == TURTLE_CLR_LONG);
    Check("TC035_indicator_short_color",
          TurtlePresentationDirColor(-1) == TURTLE_CLR_SHORT);
+   Check("TC306_live_exit_label_text",
+         TurtleIndicatorLiveExitText(SYSTEM_1, 123.456) ==
+            "EXIT 10D " + DoubleToString(123.456, _Digits));
 
    int labelIndex = TurtleDrawingRegistryCount();
    datetime firstTime = (datetime)100;

@@ -125,6 +125,20 @@ bool TurtleDrawingManagerIsDirty()
    return TurtleDrawingRegistryIsDirty();
 }
 
+bool TurtleDrawingManagerBlinkLabel(
+   const string key,
+   bool bright,
+   color brightColor,
+   color dimColor)
+{
+   string name = TURTLE_DRAWING_OBJECT_PREFIX + key;
+   if(ObjectFind(0, name) < 0)
+      return false;
+   return ObjectSetInteger(
+      0, name, OBJPROP_COLOR,
+      bright ? brightColor : dimColor);
+}
+
 int TurtleDrawingManagerCreatedObjectCount()
 {
    return TurtleDrawingRegistryCreatedObjectCount();

@@ -94,6 +94,29 @@ void TurtleIndicatorBuffersConfigurePlots()
    PlotIndexSetInteger(18, PLOT_ARROW_SHIFT, 0);
 }
 
+bool TurtleIndicatorBuffersSetChannelVisibility(
+   bool showHigh,
+   bool showLow,
+   bool showExit,
+   bool showStopLoss)
+{
+   bool configured = true;
+   configured = PlotIndexSetInteger(
+      0, PLOT_DRAW_TYPE, showHigh ? DRAW_LINE : DRAW_NONE) && configured;
+   configured = PlotIndexSetInteger(
+      1, PLOT_DRAW_TYPE, showLow ? DRAW_LINE : DRAW_NONE) && configured;
+   configured = PlotIndexSetInteger(
+      2, PLOT_DRAW_TYPE, showExit ? DRAW_LINE : DRAW_NONE) && configured;
+   configured = PlotIndexSetInteger(
+      3, PLOT_DRAW_TYPE, showExit ? DRAW_LINE : DRAW_NONE) && configured;
+   configured = PlotIndexSetInteger(
+      4, PLOT_DRAW_TYPE,
+      showStopLoss ? DRAW_LINE : DRAW_NONE) && configured;
+   if(!configured)
+      Print("TurtleIndicatorBuffers: unable to configure channel visibility");
+   return configured;
+}
+
 void TurtleIndicatorBuffersBind(
    double &enHi[], double &enLo[],
    double &exHi[], double &exLo[],

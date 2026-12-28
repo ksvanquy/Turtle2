@@ -19,8 +19,20 @@ $mappings = @(
         Destination = Join-Path $Mql5Path 'Include\Turtle'
     },
     @{
+        Source = Join-Path $repoRoot 'Experts'
+        Destination = Join-Path $Mql5Path 'Experts'
+    },
+    @{
         Source = Join-Path $repoRoot 'Indicators\Turtle'
         Destination = Join-Path $Mql5Path 'Indicators\Turtle'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Indicators\LuxAlgo'
+        Destination = Join-Path $Mql5Path 'Indicators\LuxAlgo'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Indicators\MeanReversion'
+        Destination = Join-Path $Mql5Path 'Indicators\MeanReversion'
     },
     @{
         Source = Join-Path $repoRoot 'Tests'

@@ -94,9 +94,13 @@
 
 input ENUM_TURTLE InpSystem = SYSTEM_1;
 input double InpRiskPercent = 1.0;
-input bool InpAlerts = true;
-input bool InpShowLabels = true;
-input bool InpShowAddLabels = true;
+input bool InpAlerts = false;
+input bool InpShowHigh = false;
+input bool InpShowLow = false;
+input bool InpShowExit = false;
+input bool InpShowStopLoss = false;
+input bool InpShowLabels = false;
+input bool InpShowAddLabels = false;
 input int InpLabelLookback = 300;
 input int InpFontSize = 8;
 input int InpLabelGapPx = 6;
@@ -128,17 +132,28 @@ int OnInit()
       BuyA, SellA, AddBuyA, AddSellA, ExitA, NBuf,
       AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
       Exit2A, Exit3A, Exit4A, AssumedA);
+   if(!TurtleIndicatorBuffersSetChannelVisibility(
+         InpShowHigh, InpShowLow, InpShowExit, InpShowStopLoss))
+      return INIT_FAILED;
 
    IndicatorSetString(
       INDICATOR_SHORTNAME,
       "Turtle S" + IntegerToString((int)InpSystem) + " v1.92");
+   if(!EventSetMillisecondTimer(500))
+      Print("Turtle: unable to start live exit blink timer");
    return INIT_SUCCEEDED;
 }
 
 void OnDeinit(const int reason)
 {
+   EventKillTimer();
    TurtleDrawingManagerClear();
    Comment("");
+}
+
+void OnTimer()
+{
+   TurtleIndicatorBlinkLiveExit();
 }
 
 int OnCalculate(const int rates_total,
