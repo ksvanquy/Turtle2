@@ -74,7 +74,8 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 
 ## Risk
 
-- `UnitSizing.mqh`: tính lot tham chiếu từ equity, rủi ro và tick/volume specs.
+- `UnitSizing.mqh`: tính lot tham chiếu từ ngân sách biến động `1N` trên equity
+  cùng tick/volume specs; stop ban đầu `2N` không phải mẫu số sizing.
 
 ## Luồng chính
 

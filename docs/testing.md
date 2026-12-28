@@ -36,6 +36,11 @@ Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Scenarios`:
   phải execution được xác nhận.
 - Scenario replay kiểm tra quy tắc OHLC 1–7 cho cả LONG và SHORT; nến giả định
   vẫn cập nhật state và events, không còn chế độ pause.
+- Sau Stop từng phần, Add được phép trở lại ở nến sau nếu vị thế còn dưới 4 Unit;
+  TC311/TC312 kiểm tra cả LONG và SHORT.
+- Sizing Unit dùng ngân sách biến động `1N`; stop ban đầu `2N` tương ứng mức lỗ
+  lý thuyết xấp xỉ gấp đôi `InpRiskPercent`. `TestUnitSizing` kiểm tra công thức,
+  tick specs và giới hạn volume.
 - H1/M1 refinement kiểm tra duyệt từng nến con với mức D1 cố định, chấp nhận
   lệch cực trị tối đa một tick và fallback khi cực trị gộp không khớp.
 - Indicator buffers map presentation data vào các plot marker riêng.
