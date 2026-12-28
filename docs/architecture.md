@@ -36,7 +36,9 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
   Khi series cần thiết tải muộn, indicator replay lại từ checkpoint trước ngày
   đang chờ.
 - `IndicatorReplayController.mqh`: giữ state/checkpoint, điều phối replay D1
-  cùng refinement H1/M1 và tìm lại bar cần replay khi series tải muộn.
+  cùng refinement H1/M1 và tìm lại bar cần replay khi series tải muộn. Khi
+  replay lại, chỉ bỏ pending từ bar bắt đầu replay trở đi; replay sẽ đăng ký lại
+  các ngày vẫn còn chờ dữ liệu.
 - `IndicatorStatus.mqh`: tạo nhãn live, cập nhật Comment và phát alert; sizing
   lot hiển thị dùng `UnitSizing.mqh`.
 - `IndicatorPresentation.mqh`: kiểu dữ liệu trung gian cho giá trị plot và ý định

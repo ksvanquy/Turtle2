@@ -58,6 +58,40 @@ void TurtleIndicatorMarkM1Pending(datetime d1Time)
    g_m1PendingTimes[count] = d1Time;
 }
 
+bool TurtleIndicatorDropPendingTimesFrom(
+   datetime &pendingTimes[],
+   datetime replayFrom,
+   const string timeframe)
+{
+   int kept = 0;
+   for(int i = 0; i < ArraySize(pendingTimes); i++)
+   {
+      if(pendingTimes[i] >= replayFrom)
+         continue;
+      if(kept != i)
+         pendingTimes[kept] = pendingTimes[i];
+      kept++;
+   }
+
+   if(ArrayResize(pendingTimes, kept) != kept)
+   {
+      PrintFormat(
+         "Turtle: unable to drop pending %s replay dates",
+         timeframe);
+      return false;
+   }
+   return true;
+}
+
+bool TurtleIndicatorDropPendingFrom(datetime replayFrom)
+{
+   bool h1Dropped = TurtleIndicatorDropPendingTimesFrom(
+      g_h1PendingTimes, replayFrom, "H1");
+   bool m1Dropped = TurtleIndicatorDropPendingTimesFrom(
+      g_m1PendingTimes, replayFrom, "M1");
+   return h1Dropped && m1Dropped;
+}
+
 bool TurtleIndicatorHasReadyPendingH1()
 {
    return ArraySize(g_h1PendingTimes) > 0 &&

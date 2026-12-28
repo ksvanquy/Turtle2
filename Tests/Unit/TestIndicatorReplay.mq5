@@ -2,6 +2,7 @@
 
 #include "..\TestSupport.mqh"
 #include <Turtle\Adapter\IndicatorReplay.mqh>
+#include <Turtle\Adapter\IndicatorReplayController.mqh>
 
 void OnStart()
 {
@@ -19,6 +20,21 @@ void OnStart()
          firstAddKey !=
             TurtleIndicatorReplayEventKey(
                eventTime + 86400, "ADD", 0));
+
+   datetime replayFrom = D'2024.01.03 00:00';
+   ArrayResize(g_h1PendingTimes, 3);
+   g_h1PendingTimes[0] = replayFrom - 86400;
+   g_h1PendingTimes[1] = replayFrom;
+   g_h1PendingTimes[2] = replayFrom + 86400;
+   ArrayResize(g_m1PendingTimes, 2);
+   g_m1PendingTimes[0] = replayFrom - 86400;
+   g_m1PendingTimes[1] = replayFrom + 86400;
+   Check("TC310_pending_drop_keeps_dates_before_replay_and_drops_later",
+         TurtleIndicatorDropPendingFrom(replayFrom) &&
+         ArraySize(g_h1PendingTimes) == 1 &&
+         g_h1PendingTimes[0] == replayFrom - 86400 &&
+         ArraySize(g_m1PendingTimes) == 1 &&
+         g_m1PendingTimes[0] == replayFrom - 86400);
 
    TurtleBar eventBar;
    ZeroMemory(eventBar);

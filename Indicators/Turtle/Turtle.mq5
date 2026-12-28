@@ -185,13 +185,14 @@ int OnCalculate(const int rates_total,
    }
    else if(refinementReplay)
    {
+      if(!TurtleIndicatorDropPendingFrom(
+            time[refinementReplayIndex]))
+         return 0;
       TurtleIndicatorRemoveReplayLabelsFrom(
          refinementReplayIndex, rates_total, time);
       g_state =
          g_replayCheckpoints[refinementReplayIndex].beforeBar;
       g_next = refinementReplayIndex;
-      ArrayResize(g_h1PendingTimes, 0);
-      ArrayResize(g_m1PendingTimes, 0);
    }
    TurtleDrawingManagerSetOptions(
       InpShowLabels, InpShowAddLabels);
