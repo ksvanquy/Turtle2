@@ -13,6 +13,7 @@ void TurtleOHLCReplayProcessBar(
    double open, double high, double low, double close,
    double enHi, double enLo, double exHi, double exLo,
    double failsafeHi, double failsafeLo,
+   TurtleReplayDayContext &dayContext,
    TurtleBar &bar)
 {
    TurtleOHLCBreakout breakout;
@@ -23,7 +24,7 @@ void TurtleOHLCReplayProcessBar(
    int exitedDirection = 0;
    TurtleOHLCReplayProcessExistingPosition(
       s, p, open, high, low, close, exHi, exLo,
-      exitedThisBar, exitedDirection, bar);
+      exitedThisBar, exitedDirection, dayContext, bar);
 
    bool virtualWasActive = p.system == SYSTEM_1 && s.virt.active;
    bool virtualClosed = false;
@@ -39,7 +40,13 @@ void TurtleOHLCReplayProcessBar(
             s.virt, p, exHi, exLo,
             open, high, low, virtualWon);
          if(virtualClosed)
+         {
             TurtleVirtualRecordClose(s.virt, virtualWon);
+            if(closedVirtualDirection > 0)
+               dayContext.virtualExitedLong = true;
+            else
+               dayContext.virtualExitedShort = true;
+         }
       }
       skipS1 = TurtleVirtualShouldSkipBreakout(s.virt);
    }
@@ -50,7 +57,10 @@ void TurtleOHLCReplayProcessBar(
    if(s.dir == 0 && breakout.direction != 0)
    {
       bool sameDirectionExit =
-         exitedThisBar && breakout.direction == exitedDirection;
+         (exitedThisBar && breakout.direction == exitedDirection) ||
+         (breakout.direction > 0
+          ? dayContext.exitedLong
+          : dayContext.exitedShort);
       if(!sameDirectionExit)
       {
          int direction;
@@ -67,7 +77,7 @@ void TurtleOHLCReplayProcessBar(
                s, direction, price, failsafe, n, bar);
             TurtleOHLCReplayProcessNewPosition(
                s, open, high, low, close,
-               exitedThisBar, exitedDirection, bar);
+               exitedThisBar, exitedDirection, dayContext, bar);
          }
       }
    }
@@ -80,10 +90,14 @@ void TurtleOHLCReplayProcessBar(
           breakout.direction != 0 &&
           !breakout.bothSides &&
           breakout.direction == -closedVirtualDirection);
-      if(openVirtual)
+      bool sameDirectionVirtualExit =
+         breakout.direction > 0
+         ? dayContext.virtualExitedLong
+         : (breakout.direction < 0 && dayContext.virtualExitedShort);
+      if(openVirtual && !sameDirectionVirtualExit)
       {
          TurtleVirtualProcessEntry(
-            s.virt, breakout, n, high, low, close, bar);
+            s.virt, breakout, n, high, low, close, dayContext, bar);
       }
    }
 }
@@ -94,6 +108,7 @@ void TurtleOHLCReplayStepWithLevels(
    const double &l[], const double &c[],
    double enHi, double enLo, double exHi, double exLo,
    double failsafeHi, double failsafeLo,
+   TurtleReplayDayContext &dayContext,
    TurtleBar &bar)
 {
    ZeroMemory(bar);
@@ -104,7 +119,7 @@ void TurtleOHLCReplayStepWithLevels(
    TurtleOHLCReplayProcessBar(
       s, p, n, o[i], h[i], l[i], c[i],
       enHi, enLo, exHi, exLo,
-      failsafeHi, failsafeLo, bar);
+      failsafeHi, failsafeLo, dayContext, bar);
 }
 
 void TurtleOHLCReplayStep(State &s, const TurtleParams &p, int i,
@@ -117,10 +132,12 @@ void TurtleOHLCReplayStep(State &s, const TurtleParams &p, int i,
    TurtleOHLCReplayCalculateChannels(p, i, h, l, bar);
    double failsafeHi = HH(h, i, FAILSAFE);
    double failsafeLo = LL(l, i, FAILSAFE);
+   TurtleReplayDayContext dayContext;
+   ZeroMemory(dayContext);
    TurtleOHLCReplayStepWithLevels(
       s, p, i, n, o, h, l, c,
       bar.enHi, bar.enLo, bar.exHi, bar.exLo,
-      failsafeHi, failsafeLo, bar);
+      failsafeHi, failsafeLo, dayContext, bar);
 }
 
 #endif

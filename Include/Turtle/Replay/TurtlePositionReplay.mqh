@@ -12,6 +12,7 @@ bool TurtleOHLCReplayApplyExit(State &s,
                                bool byStop,
                                bool &exitedThisBar,
                                int &exitedDirection,
+                               TurtleReplayDayContext &dayContext,
                                TurtleBar &bar)
 {
    if(s.dir == 0 || s.units <= 0)
@@ -45,6 +46,10 @@ bool TurtleOHLCReplayApplyExit(State &s,
       s.isFailsafe = false;
       exitedThisBar = true;
       exitedDirection = direction;
+      if(direction > 0)
+         dayContext.exitedLong = true;
+      else
+         dayContext.exitedShort = true;
    }
    return true;
 }
@@ -55,6 +60,7 @@ void TurtleOHLCReplayApplyOpenExits(State &s,
                                     bool &stoppedAtOpen,
                                     bool &exitedThisBar,
                                     int &exitedDirection,
+                                    TurtleReplayDayContext &dayContext,
                                     TurtleBar &bar)
 {
    stoppedAtOpen = false;
@@ -66,7 +72,7 @@ void TurtleOHLCReplayApplyOpenExits(State &s,
    {
       TurtleOHLCReplayApplyExit(
          s, direction, open, false,
-         exitedThisBar, exitedDirection, bar);
+         exitedThisBar, exitedDirection, dayContext, bar);
       return;
    }
 
@@ -78,7 +84,7 @@ void TurtleOHLCReplayApplyOpenExits(State &s,
       stoppedAtOpen = true;
       if(!TurtleOHLCReplayApplyExit(
             s, s.dir, open, true,
-            exitedThisBar, exitedDirection, bar))
+            exitedThisBar, exitedDirection, dayContext, bar))
          return;
    }
 }
@@ -132,6 +138,7 @@ void TurtleOHLCReplayResolveTouchedExits(
    bool newlyFilled, bool stopTouchedBeforeAdd,
    bool &exitedThisBar,
    int &exitedDirection,
+   TurtleReplayDayContext &dayContext,
    TurtleBar &bar)
 {
    while(s.dir != 0 && s.units > 0)
@@ -162,7 +169,7 @@ void TurtleOHLCReplayResolveTouchedExits(
          price = s.dir > 0 ? MathMin(open, price) : MathMax(open, price);
       if(!TurtleOHLCReplayApplyExit(
             s, s.dir, price, byStop,
-            exitedThisBar, exitedDirection, bar))
+            exitedThisBar, exitedDirection, dayContext, bar))
          return;
    }
 }
@@ -173,12 +180,13 @@ void TurtleOHLCReplayProcessExistingPosition(
    double exHi, double exLo,
    bool &exitedThisBar,
    int &exitedDirection,
+   TurtleReplayDayContext &dayContext,
    TurtleBar &bar)
 {
    bool stoppedAtOpen = false;
    TurtleOHLCReplayApplyOpenExits(
       s, open, exHi, exLo, stoppedAtOpen,
-      exitedThisBar, exitedDirection, bar);
+      exitedThisBar, exitedDirection, dayContext, bar);
    if(s.dir == 0) return;
 
    bool stopHit =
@@ -207,7 +215,7 @@ void TurtleOHLCReplayProcessExistingPosition(
    TurtleOHLCReplayResolveTouchedExits(
       s, p, open, high, low, close, exHi, exLo,
       newlyFilled, stopTouchedBeforeAdd,
-      exitedThisBar, exitedDirection, bar);
+      exitedThisBar, exitedDirection, dayContext, bar);
 }
 
 void TurtleOHLCReplayOpenPosition(State &s,
@@ -248,6 +256,7 @@ void TurtleOHLCReplayProcessNewPosition(
    double open, double high, double low, double close,
    bool &exitedThisBar,
    int &exitedDirection,
+   TurtleReplayDayContext &dayContext,
    TurtleBar &bar)
 {
    TurtleOHLCReplayAddUnits(s, open, high, low, bar);
@@ -263,7 +272,7 @@ void TurtleOHLCReplayProcessNewPosition(
       }
       TurtleOHLCReplayApplyExit(
          s, s.dir, stop, true,
-         exitedThisBar, exitedDirection, bar);
+            exitedThisBar, exitedDirection, dayContext, bar);
    }
 }
 

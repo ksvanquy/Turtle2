@@ -14,4 +14,12 @@ struct TurtleOHLCAddSignal
    double price;
 };
 
+struct TurtleReplayDayContext
+{
+   bool exitedLong;
+   bool exitedShort;
+   bool virtualExitedLong;
+   bool virtualExitedShort;
+};
+
 #endif

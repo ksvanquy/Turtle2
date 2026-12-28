@@ -74,7 +74,9 @@ virtual System 1 đóng rồi có breakout ngược chiều, ghi kết quả th�
 sau đó mở virtual trade mới theo breakout. Virtual thắng thì breakout 20 nến
 không mở lệnh thật, nhưng Failsafe 55 vẫn có thể mở; virtual thua thì breakout
 20 nến được phép mở lệnh thật. Breakout cùng chiều virtual vừa đóng không mở lại
-virtual trong nến đó.
+virtual trong cùng D1 bar. Khi refinement H1/M1, quy tắc không vào lại cùng
+hướng được giữ xuyên suốt các nến con của ngày; LONG và SHORT được theo dõi
+riêng, và virtual trade có bộ cờ riêng.
 
 ## H1 và M1 refinement cho nến có giả định
 

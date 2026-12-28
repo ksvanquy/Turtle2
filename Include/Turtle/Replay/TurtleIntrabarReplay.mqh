@@ -109,13 +109,15 @@ int TurtleIntrabarReplayRates(
    dayBar.enLo = d1Bar.enLo;
    dayBar.exHi = d1Bar.exHi;
    dayBar.exLo = d1Bar.exLo;
+   TurtleReplayDayContext dayContext;
+   ZeroMemory(dayContext);
    for(int i = 0; i < count; i++)
    {
       TurtleBar subBar;
       TurtleOHLCReplayStepWithLevels(
          replayState, params, i, n, open, high, low, close,
          d1Bar.enHi, d1Bar.enLo, d1Bar.exHi, d1Bar.exLo,
-         failsafeHi, failsafeLo, subBar);
+         failsafeHi, failsafeLo, dayContext, subBar);
       TurtleIntrabarAppendEvents(subBar, dayBar);
    }
 

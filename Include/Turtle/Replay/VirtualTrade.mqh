@@ -69,6 +69,7 @@ void TurtleVirtualProcessEntry(
    const TurtleOHLCBreakout &breakout,
    double n,
    double high, double low, double close,
+   TurtleReplayDayContext &dayContext,
    TurtleBar &bar)
 {
    if(breakout.direction == 0 || breakout.bothSides)
@@ -85,9 +86,14 @@ void TurtleVirtualProcessEntry(
       : close >= virtualState.stop;
    if(closeBeyondStop)
    {
+      int direction = virtualState.dir;
       bool won = virtualState.dir *
                  (virtualState.stop - virtualState.entry) > 0.0;
       TurtleVirtualRecordClose(virtualState, won);
+      if(direction > 0)
+         dayContext.virtualExitedLong = true;
+      else
+         dayContext.virtualExitedShort = true;
    }
    else
       bar.assumed = true;
