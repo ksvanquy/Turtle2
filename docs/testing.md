@@ -18,6 +18,7 @@ Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Unit`:
 - `TestVirtualTrade.mq5`
 - `TestIndicatorReplay.mq5`
 - `TestIndicatorH1Replay.mq5`
+- `TestIndicatorM1Replay.mq5`
 - `TestIndicatorBuffers.mq5`
 - `TestDrawingManager.mq5`
 
@@ -31,15 +32,15 @@ Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Scenarios`:
 
 - Script xuất `PASS` cho từng test và tổng kết không có `FAIL`.
 - Indicator compile thành công trong MetaEditor.
-- Indicator là visualization D1 OHLC với H1 refinement tùy dữ liệu, không phải
-  execution được xác nhận.
+- Indicator là visualization D1 OHLC với H1/M1 refinement tùy dữ liệu, không
+  phải execution được xác nhận.
 - Scenario replay kiểm tra quy tắc OHLC 1–7 cho cả LONG và SHORT; nến giả định
   vẫn cập nhật state và events, không còn chế độ pause.
-- H1 refinement kiểm tra duyệt từng H1 với mức D1 cố định, chấp nhận lệch cực trị
-  tối đa một tick và fallback khi cực trị gộp không khớp.
+- H1/M1 refinement kiểm tra duyệt từng nến con với mức D1 cố định, chấp nhận
+  lệch cực trị tối đa một tick và fallback khi cực trị gộp không khớp.
 - Indicator buffers map presentation data vào các plot marker riêng.
-- Exit Stop hiển thị dấu × đỏ; tooltip gộp các exit cùng nến, giá và loại,
-  nhưng giữ nguyên event count và buffer theo từng exit.
+- Exit Stop hiển thị dấu × đỏ cùng nhãn STOP 2N; tooltip gộp các exit cùng nến,
+  giá và loại, nhưng giữ nguyên event count và buffer theo từng exit.
 - DrawingRegistry cập nhật duy nhất theo key và prune nhãn theo lookback.
 - DrawingLayout đặt label theo hướng trên/dưới mà không gọi API chart objects.
 - Placement không hợp lệ bị ẩn; collision detector không chấp nhận box còn giao nhau.

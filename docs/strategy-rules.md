@@ -76,7 +76,7 @@ không mở lệnh thật, nhưng Failsafe 55 vẫn có thể mở; virtual thua
 20 nến được phép mở lệnh thật. Breakout cùng chiều virtual vừa đóng không mở lại
 virtual trong nến đó.
 
-## H1 refinement cho nến có giả định
+## H1 và M1 refinement cho nến có giả định
 
 Chỉ các nến D1 còn cờ giả định sau Giai đoạn 1 mới thử refinement bằng H1.
 Adapter gọi `CopyRates(_Symbol, PERIOD_H1, time[i],
@@ -86,11 +86,16 @@ khớp High/Low D1 trong sai số tối đa một tick.
 
 Khi hợp lệ, duyệt H1 tăng dần theo thời gian và cập nhật state sau từng nến.
 N, Entry/Exit channels và Failsafe vẫn lấy từ D1 đã đóng. Nếu H1 thiếu hoặc
-High/Low không khớp, giữ kết quả Giai đoạn 1. Nếu series H1 chưa đồng bộ, indicator
-không chờ bằng vòng lặp: nó tạm commit Giai đoạn 1, rồi ở `OnCalculate` tiếp theo
-thử lại. Khi H1 sẵn sàng, replay từ checkpoint trước D1 sớm nhất đang chờ và tính
-lại các nến sau nó; lần sửa lịch sử này không phát alert mới. Marker D1 được xóa
-nếu H1 giải quyết được thứ tự và không H1 con nào còn phải dùng giả định.
+High/Low không khớp hoặc H1 vẫn còn giả định, thử refinement bằng M1. M1 phải
+khớp High/Low D1 trong sai số tối đa một tick; khi hợp lệ, duyệt M1 tăng dần theo
+thời gian với cùng các mức D1 cố định. Nếu M1 thiếu hoặc High/Low không khớp,
+giữ kết quả refinement H1 nếu đã hợp lệ, nếu không thì giữ kết quả Giai đoạn 1.
+Nếu H1 hoặc M1 chưa đồng bộ, indicator không chờ bằng vòng lặp: nó tạm commit
+kết quả tốt nhất hiện có, rồi ở `OnCalculate` tiếp theo thử lại. Khi series cần
+thiết sẵn sàng, replay từ checkpoint trước D1 sớm nhất đang chờ và tính lại các
+nến sau nó; lần sửa lịch sử này không phát alert mới. Marker D1 được xóa nếu
+chuỗi con được chọn không còn nến nào phải dùng giả định. Một nến M1 vẫn có thể
+còn OHLC ASSUMPTION nếu thứ tự giá bên trong phút không xác định được.
 
 ## Unit và Add
 

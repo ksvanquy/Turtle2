@@ -3,8 +3,8 @@
 //+------------------------------------------------------------------+
 #property version "1.92"
 #property indicator_chart_window
-#property indicator_buffers 20
-#property indicator_plots 20
+#property indicator_buffers 19
+#property indicator_plots 19
 
 #property indicator_label1 "Entry High"
 #property indicator_type1 DRAW_LINE
@@ -53,49 +53,45 @@
 #property indicator_width10 2
 #property indicator_label11 "N"
 #property indicator_type11 DRAW_NONE
-#property indicator_label12 "Entry Mid"
-#property indicator_type12 DRAW_LINE
-#property indicator_color12 C'180,180,180'
-#property indicator_style12 STYLE_SOLID
-#property indicator_width12 1
-#property indicator_label13 "Add Buy 2"
+#property indicator_label12 "Add Buy 2"
+#property indicator_type12 DRAW_ARROW
+#property indicator_color12 C'38,166,154'
+#property indicator_width12 2
+#property indicator_label13 "Add Sell 2"
 #property indicator_type13 DRAW_ARROW
-#property indicator_color13 C'38,166,154'
+#property indicator_color13 C'239,83,80'
 #property indicator_width13 2
-#property indicator_label14 "Add Sell 2"
+#property indicator_label14 "Add Buy 3"
 #property indicator_type14 DRAW_ARROW
-#property indicator_color14 C'239,83,80'
+#property indicator_color14 C'38,166,154'
 #property indicator_width14 2
-#property indicator_label15 "Add Buy 3"
+#property indicator_label15 "Add Sell 3"
 #property indicator_type15 DRAW_ARROW
-#property indicator_color15 C'38,166,154'
+#property indicator_color15 C'239,83,80'
 #property indicator_width15 2
-#property indicator_label16 "Add Sell 3"
+#property indicator_label16 "Exit/Stop 2"
 #property indicator_type16 DRAW_ARROW
-#property indicator_color16 C'239,83,80'
+#property indicator_color16 C'255,152,0'
 #property indicator_width16 2
-#property indicator_label17 "Exit/Stop 2"
+#property indicator_label17 "Exit/Stop 3"
 #property indicator_type17 DRAW_ARROW
 #property indicator_color17 C'255,152,0'
 #property indicator_width17 2
-#property indicator_label18 "Exit/Stop 3"
+#property indicator_label18 "Exit/Stop 4"
 #property indicator_type18 DRAW_ARROW
 #property indicator_color18 C'255,152,0'
 #property indicator_width18 2
-#property indicator_label19 "Exit/Stop 4"
+#property indicator_label19 "OHLC Assumption"
 #property indicator_type19 DRAW_ARROW
-#property indicator_color19 C'255,152,0'
-#property indicator_width19 2
-#property indicator_label20 "OHLC Assumption"
-#property indicator_type20 DRAW_ARROW
-#property indicator_color20 C'255,69,0'
-#property indicator_width20 3
+#property indicator_color19 C'255,69,0'
+#property indicator_width19 3
 
 #include <Turtle\Risk\UnitSizing.mqh>
 #include <Turtle\Adapter\IndicatorBuffers.mqh>
 #include <Turtle\Adapter\DrawingManager.mqh>
 #include <Turtle\Adapter\IndicatorReplay.mqh>
 #include <Turtle\Adapter\IndicatorH1Replay.mqh>
+#include <Turtle\Adapter\IndicatorM1Replay.mqh>
 
 input ENUM_TURTLE InpSystem = SYSTEM_1;
 input double InpRiskPercent = 1.0;
@@ -108,7 +104,6 @@ input int InpLabelGapPx = 6;
 
 double EnHi[], EnLo[], ExHi[], ExLo[], StopLine[];
 double BuyA[], SellA[], AddBuyA[], AddSellA[], ExitA[], NBuf[];
-double EntryMid[];
 double AddBuy2A[], AddSell2A[], AddBuy3A[], AddSell3A[];
 double Exit2A[], Exit3A[], Exit4A[];
 double AssumedA[];
@@ -131,6 +126,7 @@ TurtleParams g_params;
 int g_next = 1;
 int g_replayStartIndex = 1;
 datetime g_h1PendingTimes[];
+datetime g_m1PendingTimes[];
 TurtleReplayCheckpoint g_replayCheckpoints[];
 TurtleReplayOutputCounts g_replayOutputCounts[];
 string g_barReason = "Chưa có sự kiện";
@@ -153,31 +149,72 @@ void TurtleIndicatorMarkH1Pending(datetime d1Time)
    g_h1PendingTimes[count] = d1Time;
 }
 
+void TurtleIndicatorMarkM1Pending(datetime d1Time)
+{
+   for(int i = 0; i < ArraySize(g_m1PendingTimes); i++)
+      if(g_m1PendingTimes[i] == d1Time)
+         return;
+
+   int count = ArraySize(g_m1PendingTimes);
+   if(ArrayResize(g_m1PendingTimes, count + 1) != count + 1)
+   {
+      Print("Turtle: unable to track pending M1 replay date");
+      return;
+   }
+   g_m1PendingTimes[count] = d1Time;
+}
+
 bool TurtleIndicatorHasReadyPendingH1()
 {
-   if(ArraySize(g_h1PendingTimes) == 0)
-      return false;
-   return TurtleIndicatorH1ReplayIsReady();
+   return ArraySize(g_h1PendingTimes) > 0 &&
+          TurtleIndicatorH1ReplayIsReady();
+}
+
+bool TurtleIndicatorHasReadyPendingM1()
+{
+   return ArraySize(g_m1PendingTimes) > 0 &&
+          TurtleIndicatorM1ReplayIsReady();
 }
 
 int TurtleIndicatorFirstReadyPendingIndex(
    const datetime &time[],
    int rates_total)
 {
-   if(!TurtleIndicatorHasReadyPendingH1())
+   bool h1Ready = TurtleIndicatorHasReadyPendingH1();
+   bool m1Ready = TurtleIndicatorHasReadyPendingM1();
+   if(!h1Ready && !m1Ready)
       return -1;
 
    int earliest = rates_total;
-   for(int pending = 0;
-       pending < ArraySize(g_h1PendingTimes);
-       pending++)
+   if(h1Ready)
    {
-      for(int i = g_replayStartIndex; i < rates_total - 1; i++)
+      for(int pending = 0;
+          pending < ArraySize(g_h1PendingTimes);
+          pending++)
       {
-         if(time[i] == g_h1PendingTimes[pending])
+         for(int i = g_replayStartIndex; i < rates_total - 1; i++)
          {
-            earliest = MathMin(earliest, i);
-            break;
+            if(time[i] == g_h1PendingTimes[pending])
+            {
+               earliest = MathMin(earliest, i);
+               break;
+            }
+         }
+      }
+   }
+   if(m1Ready)
+   {
+      for(int pending = 0;
+          pending < ArraySize(g_m1PendingTimes);
+          pending++)
+      {
+         for(int i = g_replayStartIndex; i < rates_total - 1; i++)
+         {
+            if(time[i] == g_m1PendingTimes[pending])
+            {
+               earliest = MathMin(earliest, i);
+               break;
+            }
          }
       }
    }
@@ -217,7 +254,7 @@ void TurtleIndicatorRemoveReplayLabelsFrom(
    }
 }
 
-void TurtleIndicatorReplayD1WithH1(
+void TurtleIndicatorReplayD1WithIntrabar(
    State &state,
    const TurtleParams &params,
    int i,
@@ -254,8 +291,30 @@ void TurtleIndicatorReplayD1WithH1(
          d1State = h1State;
          d1Bar = h1Bar;
       }
-      else if(h1Result == TURTLE_H1_REPLAY_PENDING)
-         TurtleIndicatorMarkH1Pending(time[i]);
+
+      if(h1Result != TURTLE_H1_REPLAY_USED || h1Bar.assumed)
+      {
+         State m1State;
+         m1State = stateBefore;
+         TurtleBar m1Bar;
+         int m1Result = TurtleIndicatorM1Replay(
+            stateBefore, m1State, params, time[i],
+            high[i], low[i], n[i - 1],
+            HH(high, i, FAILSAFE), LL(low, i, FAILSAFE),
+            d1Bar, m1Bar);
+         if(m1Result == TURTLE_M1_REPLAY_USED)
+         {
+            d1State = m1State;
+            d1Bar = m1Bar;
+         }
+         else
+         {
+            if(h1Result == TURTLE_H1_REPLAY_PENDING)
+               TurtleIndicatorMarkH1Pending(time[i]);
+            if(m1Result == TURTLE_M1_REPLAY_PENDING)
+               TurtleIndicatorMarkM1Pending(time[i]);
+         }
+      }
    }
 
    state = d1State;
@@ -292,15 +351,14 @@ int OnInit()
    SetIndexBuffer(8, AddSellA);
    SetIndexBuffer(9, ExitA);
    SetIndexBuffer(10, NBuf);
-   SetIndexBuffer(11, EntryMid);
-   SetIndexBuffer(12, AddBuy2A);
-   SetIndexBuffer(13, AddSell2A);
-   SetIndexBuffer(14, AddBuy3A);
-   SetIndexBuffer(15, AddSell3A);
-   SetIndexBuffer(16, Exit2A);
-   SetIndexBuffer(17, Exit3A);
-   SetIndexBuffer(18, Exit4A);
-   SetIndexBuffer(19, AssumedA);
+   SetIndexBuffer(11, AddBuy2A);
+   SetIndexBuffer(12, AddSell2A);
+   SetIndexBuffer(13, AddBuy3A);
+   SetIndexBuffer(14, AddSell3A);
+   SetIndexBuffer(15, Exit2A);
+   SetIndexBuffer(16, Exit3A);
+   SetIndexBuffer(17, Exit4A);
+   SetIndexBuffer(18, AssumedA);
    TurtleIndicatorBuffersConfigurePlots();
 
    IndicatorSetString(
@@ -333,12 +391,12 @@ int OnCalculate(const int rates_total,
    ArraySetAsSeries(low, false);
    ArraySetAsSeries(close, false);
 
-   int h1ReplayIndex =
+   int refinementReplayIndex =
       prev_calculated == 0
       ? -1
       : TurtleIndicatorFirstReadyPendingIndex(time, rates_total);
    bool first = prev_calculated == 0;
-   bool h1Replay = h1ReplayIndex >= 0;
+   bool refinementReplay = refinementReplayIndex >= 0;
    if(ArrayResize(g_replayCheckpoints, rates_total) != rates_total ||
       ArrayResize(g_replayOutputCounts, rates_total) != rates_total)
    {
@@ -354,15 +412,18 @@ int OnCalculate(const int rates_total,
       g_next = g_replayStartIndex;
       g_barReason = "Chưa có sự kiện";
       ArrayResize(g_h1PendingTimes, 0);
+      ArrayResize(g_m1PendingTimes, 0);
       NBuf[0] = EMPTY_VALUE;
    }
-   else if(h1Replay)
+   else if(refinementReplay)
    {
       TurtleIndicatorRemoveReplayLabelsFrom(
-         h1ReplayIndex, rates_total, time);
-      g_state = g_replayCheckpoints[h1ReplayIndex].beforeBar;
-      g_next = h1ReplayIndex;
+         refinementReplayIndex, rates_total, time);
+      g_state =
+         g_replayCheckpoints[refinementReplayIndex].beforeBar;
+      g_next = refinementReplayIndex;
       ArrayResize(g_h1PendingTimes, 0);
+      ArrayResize(g_m1PendingTimes, 0);
    }
    TurtleDrawingManagerSetOptions(
       InpShowLabels, InpShowAddLabels);
@@ -385,7 +446,7 @@ int OnCalculate(const int rates_total,
             EnHi, EnLo, ExHi, ExLo, StopLine,
             BuyA, SellA, AddBuyA, AddSellA, ExitA,
             AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-            Exit2A, Exit3A, Exit4A, AssumedA, NBuf, EntryMid);
+            Exit2A, Exit3A, Exit4A, AssumedA, NBuf);
       }
    }
 
@@ -393,7 +454,7 @@ int OnCalculate(const int rates_total,
    {
       g_replayCheckpoints[g_next].beforeBar = g_state;
       TurtleBar replayBar;
-      TurtleIndicatorReplayD1WithH1(
+      TurtleIndicatorReplayD1WithIntrabar(
          g_state, g_params, g_next,
          time, open, high, low, close,
          NBuf, g_barReason, replayBar, presentation);
@@ -403,7 +464,7 @@ int OnCalculate(const int rates_total,
          EnHi, EnLo, ExHi, ExLo, StopLine,
          BuyA, SellA, AddBuyA, AddSellA, ExitA,
          AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-         Exit2A, Exit3A, Exit4A, AssumedA, NBuf, EntryMid);
+         Exit2A, Exit3A, Exit4A, AssumedA, NBuf);
       bool inLookback =
          InpLabelLookback <= 0 ||
          g_next >= rates_total - InpLabelLookback;
@@ -427,7 +488,7 @@ int OnCalculate(const int rates_total,
       EnHi, EnLo, ExHi, ExLo, StopLine,
       BuyA, SellA, AddBuyA, AddSellA, ExitA,
       AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
-      Exit2A, Exit3A, Exit4A, AssumedA, NBuf, EntryMid);
+      Exit2A, Exit3A, Exit4A, AssumedA, NBuf);
    TurtleDrawingManagerApplyPresentation(presentation);
 
    if(InpLabelLookback > 0)
@@ -486,7 +547,7 @@ int OnCalculate(const int rates_total,
          AccountInfoDouble(ACCOUNT_EQUITY),
          InpRiskPercent),
       TurtleDrawingManagerCreatedObjectCount());
-   info += "\nVisualization: OHLC D1; H1 dùng khi dữ liệu đồng bộ";
+   info += "\nVisualization: OHLC D1; refinement H1/M1 tùy dữ liệu";
    info += "\n" + g_barReason;
    if(live.dir != 0)
       info += " | STP=" +
@@ -503,7 +564,7 @@ int OnCalculate(const int rates_total,
    }
    if(InpAlerts &&
       !first &&
-      !h1Replay &&
+      !refinementReplay &&
       key != g_lastKey &&
       StringFind(g_alerted, "|" + key + "|") < 0)
    {

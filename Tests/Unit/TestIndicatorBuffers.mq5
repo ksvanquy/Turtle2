@@ -26,12 +26,11 @@ void OnStart()
    presentation.exit4 = 25.0;
    presentation.assumed = 26.0;
    presentation.n = 27.0;
-   presentation.entryMid = 12.0;
 
    double enHi[], enLo[], exHi[], exLo[], stopLine[];
    double buy[], sell[], addBuy[], addSell[], exit[];
    double addBuy2[], addSell2[], addBuy3[], addSell3[];
-   double exit2[], exit3[], exit4[], assumed[], n[], entryMid[];
+   double exit2[], exit3[], exit4[], assumed[], n[];
    ArrayResize(enHi, 1);
    ArrayResize(enLo, 1);
    ArrayResize(exHi, 1);
@@ -51,14 +50,13 @@ void OnStart()
    ArrayResize(exit4, 1);
    ArrayResize(assumed, 1);
    ArrayResize(n, 1);
-   ArrayResize(entryMid, 1);
 
    TurtleIndicatorBuffersMap(
       0, presentation,
       enHi, enLo, exHi, exLo, stopLine,
       buy, sell, addBuy, addSell, exit,
       addBuy2, addSell2, addBuy3, addSell3,
-      exit2, exit3, exit4, assumed, n, entryMid);
+      exit2, exit3, exit4, assumed, n);
    Check("TC244_buffers_map_presentation_values",
          enHi[0] == 11.0 && enLo[0] == 10.0 &&
          exHi[0] == 13.0 && exLo[0] == 9.0 &&
@@ -69,7 +67,7 @@ void OnStart()
          addSell3[0] == 21.0 && exit[0] == 22.0 &&
          exit2[0] == 23.0 && exit3[0] == 24.0 &&
          exit4[0] == 25.0 && assumed[0] == 26.0 &&
-         n[0] == 27.0 && entryMid[0] == 12.0);
+         n[0] == 27.0);
 
    PrintFormat("TestIndicatorBuffers: %d passed, %d failed",
                g_passed, g_failed);

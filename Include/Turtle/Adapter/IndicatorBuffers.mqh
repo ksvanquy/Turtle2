@@ -14,7 +14,7 @@ void TurtleIndicatorBuffersMap(
    double &addBuy2[], double &addSell2[],
    double &addBuy3[], double &addSell3[],
    double &exit2[], double &exit3[], double &exit4[],
-   double &assumed[], double &n[], double &entryMid[])
+   double &assumed[], double &n[])
 {
    enHi[i] = data.enHi;
    enLo[i] = data.enLo;
@@ -35,7 +35,6 @@ void TurtleIndicatorBuffersMap(
    exit4[i] = data.exit4;
    assumed[i] = data.assumed;
    n[i] = data.n;
-   entryMid[i] = data.entryMid;
 }
 
 void TurtleIndicatorBuffersClearFrom(
@@ -47,7 +46,7 @@ void TurtleIndicatorBuffersClearFrom(
    double &addBuy2[], double &addSell2[],
    double &addBuy3[], double &addSell3[],
    double &exit2[], double &exit3[], double &exit4[],
-   double &assumed[], double &n[], double &entryMid[],
+   double &assumed[], double &n[],
    int start, int total)
 {
    for(int i = start; i < total; i++)
@@ -58,13 +57,13 @@ void TurtleIndicatorBuffersClearFrom(
       addBuy2[i] = addSell2[i] = EMPTY_VALUE;
       addBuy3[i] = addSell3[i] = EMPTY_VALUE;
       exit[i] = exit2[i] = exit3[i] = exit4[i] = EMPTY_VALUE;
-      assumed[i] = n[i] = entryMid[i] = EMPTY_VALUE;
+      assumed[i] = n[i] = EMPTY_VALUE;
    }
 }
 
 void TurtleIndicatorBuffersConfigurePlots()
 {
-   for(int p = 0; p < 20; p++)
+   for(int p = 0; p < 19; p++)
       PlotIndexSetDouble(p, PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
    PlotIndexSetInteger(5, PLOT_ARROW, 233);
@@ -77,22 +76,22 @@ void TurtleIndicatorBuffersConfigurePlots()
    PlotIndexSetInteger(8, PLOT_ARROW_SHIFT, 0);
    PlotIndexSetInteger(9, PLOT_ARROW, 251);
    PlotIndexSetInteger(9, PLOT_ARROW_SHIFT, 0);
+   PlotIndexSetInteger(11, PLOT_ARROW, 159);
+   PlotIndexSetInteger(11, PLOT_ARROW_SHIFT, 4);
    PlotIndexSetInteger(12, PLOT_ARROW, 159);
-   PlotIndexSetInteger(12, PLOT_ARROW_SHIFT, 4);
+   PlotIndexSetInteger(12, PLOT_ARROW_SHIFT, -4);
    PlotIndexSetInteger(13, PLOT_ARROW, 159);
-   PlotIndexSetInteger(13, PLOT_ARROW_SHIFT, -4);
+   PlotIndexSetInteger(13, PLOT_ARROW_SHIFT, 8);
    PlotIndexSetInteger(14, PLOT_ARROW, 159);
-   PlotIndexSetInteger(14, PLOT_ARROW_SHIFT, 8);
-   PlotIndexSetInteger(15, PLOT_ARROW, 159);
-   PlotIndexSetInteger(15, PLOT_ARROW_SHIFT, -8);
+   PlotIndexSetInteger(14, PLOT_ARROW_SHIFT, -8);
+   PlotIndexSetInteger(15, PLOT_ARROW, 251);
+   PlotIndexSetInteger(15, PLOT_ARROW_SHIFT, 5);
    PlotIndexSetInteger(16, PLOT_ARROW, 251);
-   PlotIndexSetInteger(16, PLOT_ARROW_SHIFT, 5);
+   PlotIndexSetInteger(16, PLOT_ARROW_SHIFT, 10);
    PlotIndexSetInteger(17, PLOT_ARROW, 251);
-   PlotIndexSetInteger(17, PLOT_ARROW_SHIFT, 10);
+   PlotIndexSetInteger(17, PLOT_ARROW_SHIFT, 15);
    PlotIndexSetInteger(18, PLOT_ARROW, 251);
-   PlotIndexSetInteger(18, PLOT_ARROW_SHIFT, 15);
-   PlotIndexSetInteger(19, PLOT_ARROW, 251);
-   PlotIndexSetInteger(19, PLOT_ARROW_SHIFT, 0);
+   PlotIndexSetInteger(18, PLOT_ARROW_SHIFT, 0);
 }
 
 #endif

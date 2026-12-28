@@ -24,10 +24,11 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 
 - `IndicatorReplay.mqh`: gọi replay và chuyển kết quả thành presentation data; không
   gọi API chart hoặc thao tác buffer.
-- `IndicatorH1Replay.mqh`: adapter duy nhất đọc H1 bằng `CopyRates`, kiểm tra
-  khoảng thời gian và High/Low D1–H1; nếu H1 hợp lệ, truyền chuỗi OHLC arrays
-  cho engine. Khi H1 tải muộn, indicator replay lại từ checkpoint trước ngày
-  đang chờ.
+- `IndicatorH1Replay.mqh` và `IndicatorM1Replay.mqh`: đọc H1/M1 bằng
+  `CopyRates`, kiểm tra khoảng thời gian và High/Low gộp so với D1; M1 là tầng
+  refinement fallback nếu H1 không dùng được hoặc vẫn còn giả định. Cả hai dùng
+  chung logic xác minh cực trị D1 và replay OHLC intrabar. Khi series cần thiết
+  tải muộn, indicator replay lại từ checkpoint trước ngày đang chờ.
 - `IndicatorPresentation.mqh`: kiểu dữ liệu trung gian cho giá trị plot và ý định
   hiển thị nhãn.
 - `IndicatorBuffers.mqh`: cấu hình plot và map presentation data vào indicator
@@ -69,6 +70,7 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 Market -> Domain
 Replay -> Domain + Market
 IndicatorH1Replay -> CopyRates -> OHLC arrays -> Replay
+IndicatorM1Replay -> CopyRates (fallback) -> OHLC arrays -> Replay
 IndicatorReplay -> Presentation Data
 Presentation Data -> IndicatorBuffers -> Indicator plots
 Presentation Data -> Turtle Drawing Adapter -> MT5DrawingEngine v1.0
@@ -82,5 +84,6 @@ Include public entry point bằng `<MT5DrawingEngine\MT5DrawingEngine.mqh>`.
 indicator/includes vào thư mục MQL5; script cũng dọn các wrapper Turtle và thư mục
 version cũ đã được loại bỏ khỏi source.
 
-Indicator entry point chỉ nối tham số chart với adapter. Không có broker, order,
-execution-evidence hay M1-replay module.
+Indicator entry point chỉ nối tham số chart với adapter. Không có broker, order
+hay execution-evidence; M1 chỉ refine thứ tự OHLC lịch sử của các nến D1 đang
+có giả định.

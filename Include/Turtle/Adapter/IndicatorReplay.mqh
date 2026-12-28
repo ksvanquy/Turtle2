@@ -87,8 +87,6 @@ void TurtleIndicatorReplayDisplayOnly(
    if(i < FAILSAFE) return;
    presentation.enHi = HH(high, i, TurtleEntryLen(params.system));
    presentation.enLo = LL(low, i, TurtleEntryLen(params.system));
-   presentation.entryMid =
-      MID(high, low, i, TurtleEntryLen(params.system));
    presentation.exHi = HH(high, i, TurtleExitLen(params.system));
    presentation.exLo = LL(low, i, TurtleExitLen(params.system));
 }
@@ -181,9 +179,6 @@ void TurtleIndicatorReplayBuildPresentation(
 
    presentation.enHi = bar.enHi;
    presentation.enLo = bar.enLo;
-   presentation.entryMid =
-      bar.enHi > 0.0 && bar.enLo > 0.0
-      ? (bar.enHi + bar.enLo) * 0.5 : EMPTY_VALUE;
    presentation.exHi = bar.exHi;
    presentation.exLo = bar.exLo;
    TurtleIndicatorReplayMapEvents(bar, presentation);
@@ -228,7 +223,7 @@ void TurtleIndicatorReplayBuildPresentation(
                         IntegerToString(matchingStops)
                       : TurtlePresentationStopCode(
                            bar.exits[event].unitsLeft);
-            label = "×";
+            label = "× STOP 2N";
             labelColor = clrRed;
          }
       }

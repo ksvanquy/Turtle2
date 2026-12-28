@@ -21,6 +21,19 @@ bool TurtleIndicatorH1ReplayIsReady()
    return TurtleIndicatorH1SeriesSynchronized();
 }
 
+int TurtleIndicatorIntrabarReplayRates(
+   const State &stateBefore,
+   State &stateAfter,
+   const TurtleParams &params,
+   datetime d1Time,
+   double d1High, double d1Low,
+   double n,
+   double failsafeHi, double failsafeLo,
+   const TurtleBar &d1Bar,
+   const MqlRates &rates[],
+   int ratesCount,
+   TurtleBar &dayBar);
+
 int TurtleIndicatorH1ReplayRates(
    const State &stateBefore,
    State &stateAfter,
@@ -34,44 +47,44 @@ int TurtleIndicatorH1ReplayRates(
    int ratesCount,
    TurtleBar &dayBar);
 
-void TurtleIndicatorH1AppendEvents(
-   const TurtleBar &hourBar,
+void TurtleIndicatorIntrabarAppendEvents(
+   const TurtleBar &subBar,
    TurtleBar &dayBar)
 {
-   dayBar.assumed = dayBar.assumed || hourBar.assumed;
+   dayBar.assumed = dayBar.assumed || subBar.assumed;
 
-   for(int i = 0; i < hourBar.entryCount; i++)
+   for(int i = 0; i < subBar.entryCount; i++)
    {
       if(dayBar.entryCount >= TURTLE_MAX_DAILY_EVENTS)
       {
-         Print("IndicatorH1Replay: daily entry event capacity exceeded");
+         Print("IndicatorIntrabarReplay: daily entry event capacity exceeded");
          break;
       }
       int index = dayBar.entryCount++;
-      dayBar.entries[index] = hourBar.entries[i];
-      dayBar.entryDir = hourBar.entries[i].direction;
-      dayBar.entryPx = hourBar.entries[i].price;
-      dayBar.entryFailsafe = hourBar.entries[i].failsafe;
+      dayBar.entries[index] = subBar.entries[i];
+      dayBar.entryDir = subBar.entries[i].direction;
+      dayBar.entryPx = subBar.entries[i].price;
+      dayBar.entryFailsafe = subBar.entries[i].failsafe;
    }
 
-   for(int i = 0; i < hourBar.addCount; i++)
+   for(int i = 0; i < subBar.addCount; i++)
    {
       if(dayBar.addCount >= TURTLE_MAX_DAILY_EVENTS)
       {
-         Print("IndicatorH1Replay: daily Add event capacity exceeded");
+         Print("IndicatorIntrabarReplay: daily Add event capacity exceeded");
          break;
       }
-      dayBar.adds[dayBar.addCount++] = hourBar.adds[i];
+      dayBar.adds[dayBar.addCount++] = subBar.adds[i];
    }
 
-   for(int i = 0; i < hourBar.exitCount; i++)
+   for(int i = 0; i < subBar.exitCount; i++)
    {
       if(dayBar.exitCount >= TURTLE_MAX_DAILY_EVENTS)
       {
-         Print("IndicatorH1Replay: daily exit event capacity exceeded");
+         Print("IndicatorIntrabarReplay: daily exit event capacity exceeded");
          break;
       }
-      dayBar.exits[dayBar.exitCount++] = hourBar.exits[i];
+      dayBar.exits[dayBar.exitCount++] = subBar.exits[i];
    }
 }
 
@@ -117,6 +130,25 @@ int TurtleIndicatorH1ReplayRates(
    int ratesCount,
    TurtleBar &dayBar)
 {
+   return TurtleIndicatorIntrabarReplayRates(
+      stateBefore, stateAfter, params, d1Time,
+      d1High, d1Low, n, failsafeHi, failsafeLo,
+      d1Bar, rates, ratesCount, dayBar);
+}
+
+int TurtleIndicatorIntrabarReplayRates(
+   const State &stateBefore,
+   State &stateAfter,
+   const TurtleParams &params,
+   datetime d1Time,
+   double d1High, double d1Low,
+   double n,
+   double failsafeHi, double failsafeLo,
+   const TurtleBar &d1Bar,
+   const MqlRates &rates[],
+   int ratesCount,
+   TurtleBar &dayBar)
+{
    datetime exclusiveEnd =
       d1Time + PeriodSeconds(PERIOD_D1);
    int count = 0;
@@ -143,7 +175,7 @@ int TurtleIndicatorH1ReplayRates(
       ArrayResize(low, count) != count ||
       ArrayResize(close, count) != count)
    {
-      Print("IndicatorH1Replay: unable to allocate hourly price arrays");
+      Print("IndicatorIntrabarReplay: unable to allocate sub-bar price arrays");
       return TURTLE_H1_REPLAY_FALLBACK;
    }
 
@@ -168,12 +200,12 @@ int TurtleIndicatorH1ReplayRates(
    dayBar.exLo = d1Bar.exLo;
    for(int i = 0; i < count; i++)
    {
-      TurtleBar hourBar;
+      TurtleBar subBar;
       TurtleOHLCReplayStepWithLevels(
          replayState, params, i, n, open, high, low, close,
          d1Bar.enHi, d1Bar.enLo, d1Bar.exHi, d1Bar.exLo,
-         failsafeHi, failsafeLo, hourBar);
-      TurtleIndicatorH1AppendEvents(hourBar, dayBar);
+         failsafeHi, failsafeLo, subBar);
+      TurtleIndicatorIntrabarAppendEvents(subBar, dayBar);
    }
 
    stateAfter = replayState;
