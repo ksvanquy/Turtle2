@@ -15,9 +15,14 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 
 ## Replay
 
-- `TurtleOHLCReplay.mqh`: cập nhật state theo thứ tự ưu tiên OHLC D1; ghi cờ
-  giả định mà không rollback state. Nhận OHLC arrays và các mức D1 cố định, không
-  truy cập symbol/timeframe hoặc gọi `CopyRates`.
+- `TurtleReplayTypes.mqh`: kiểu signal breakout và Add dùng trong replay.
+- `TurtleReplaySignals.mqh`: predicates và resolver thuần cho breakout, Stop,
+  channel, Add và Entry.
+- `TurtlePositionReplay.mqh`: mutator cho Entry, Add, Stop và Exit của vị thế thật.
+- `TurtleOHLCReplay.mqh`: điều phối một nến theo thứ tự ưu tiên OHLC D1, kết hợp
+  position thật và virtual trade; ghi cờ giả định mà không rollback state.
+  Nhận OHLC arrays và các mức D1 cố định, không truy cập symbol/timeframe hoặc
+  gọi `CopyRates`.
 - `VirtualTrade.mqh`: virtual System 1 dùng cùng thứ tự Stop/channel và gap-open.
 
 ## Adapter

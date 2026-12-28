@@ -2,6 +2,7 @@
 #define TURTLE_REPLAY_VIRTUAL_TRADE_MQH
 
 #include <Turtle\Domain\TurtleState.mqh>
+#include <Turtle\Replay\TurtleReplayTypes.mqh>
 
 bool TurtleVirtualResolveExit(const VirtualState &v,
                               const TurtleParams &p,
@@ -61,6 +62,35 @@ bool TurtleVirtualEntryStopHit(const VirtualState &v,
                                double h, double l)
 {
    return v.dir > 0 ? l <= v.stop : h >= v.stop;
+}
+
+void TurtleVirtualProcessEntry(
+   VirtualState &virtualState,
+   const TurtleOHLCBreakout &breakout,
+   double n,
+   double high, double low, double close,
+   TurtleBar &bar)
+{
+   if(breakout.direction == 0 || breakout.bothSides)
+      return;
+
+   TurtleVirtualOpen(
+      virtualState, breakout.direction, breakout.price, n);
+   if(!TurtleVirtualEntryStopHit(virtualState, high, low))
+      return;
+
+   bool closeBeyondStop =
+      virtualState.dir > 0
+      ? close <= virtualState.stop
+      : close >= virtualState.stop;
+   if(closeBeyondStop)
+   {
+      bool won = virtualState.dir *
+                 (virtualState.stop - virtualState.entry) > 0.0;
+      TurtleVirtualRecordClose(virtualState, won);
+   }
+   else
+      bar.assumed = true;
 }
 
 #endif
