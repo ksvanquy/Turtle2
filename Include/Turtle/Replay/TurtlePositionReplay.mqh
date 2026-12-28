@@ -32,10 +32,7 @@ bool TurtleOHLCReplayApplyExit(State &s,
    bar.exits[index].byStop = byStop;
    bar.exits[index].byChannel = !byStop;
    if(byStop)
-   {
       s.units--;
-      s.reduced = true;
-   }
    else
       s.units = 0;
 
@@ -233,10 +230,8 @@ void TurtleOHLCReplayOpenPosition(State &s,
       Print("TurtleOHLCReplay: daily entry event capacity exceeded");
       return;
    }
-
    s.dir = direction;
    s.units = 1;
-   s.reduced = false;
    s.isFailsafe = failsafe;
    s.n = n;
    s.lastFill = price;

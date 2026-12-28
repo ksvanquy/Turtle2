@@ -4,12 +4,12 @@
 
 void OnStart()
 {
-   CheckNear("TC005_unit_lots_uses_initial_2N_stop", TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
-             1.0, 0.01, 0.1, 0.01, 100.0), 0.25);
+   CheckNear("TC005_unit_lots_uses_1N_volatility", TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
+             1.0, 0.01, 0.1, 0.01, 100.0), 0.5);
    CheckNear("TC006_tick_value_loss_used", TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
-             2.0, 0.01, 0.1, 0.01, 100.0), 0.1);
+             2.0, 0.01, 0.1, 0.01, 100.0), 0.2);
    CheckNear("TC006_tick_size_used", TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
-             1.0, 0.02, 0.1, 0.01, 100.0), 0.5);
+             1.0, 0.02, 0.1, 0.01, 100.0), 1.0);
    double lotsFor1N = TurtleUnitLotsFromSpec(1.0, 10000.0, 1.0,
              1.0, 0.01, 0.1, 0.01, 100.0);
    double lotsFor2N = TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
@@ -29,7 +29,7 @@ void OnStart()
    CheckNear("TC009_negative_risk_percent", TurtleUnitLotsFromSpec(2.0, 10000.0, -1.0,
              1.0, 0.01, 0.1, 0.01, 100.0), 0.0);
    CheckNear("TC009_minimum_not_aligned_to_step",
-             TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,
+             TurtleUnitLotsFromSpec(4.0, 10000.0, 1.0,
              1.0, 0.01, 0.1, 0.25, 100.0), 0.0);
    CheckNear("TC010_maximum_below_minimum",
              TurtleUnitLotsFromSpec(2.0, 10000.0, 1.0,

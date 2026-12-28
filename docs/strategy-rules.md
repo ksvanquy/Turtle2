@@ -109,6 +109,8 @@ còn OHLC ASSUMPTION nếu thứ tự giá bên trong phút không xác định 
 - Mức Add lấy theo giá khớp gần nhất.
 - Khi Unit mới khớp, mọi stop hiện có dịch `0.5N` theo hướng vị thế.
 - Không thêm Unit vượt mức 4.
+- Stop từng phần không khóa Add ở các nến sau; các lần Add tiếp tục theo mức
+  `0.5N` từ giá khớp gần nhất nếu vị thế còn dưới 4 Unit.
 
 ## Stop và Exit
 
@@ -189,17 +191,6 @@ số symbol, gap, phí và cách khớp có thể làm kết quả khác.
   kết quả bị giới hạn ở `10` lot; mức trần này làm dollar volatility thực tế
   thấp hơn ngân sách mục tiêu.
 
-### Khác biệt với sizing hiện tại của Indicator
-
-Implementation hiện tại dùng khoảng stop `2N` làm mẫu số:
-
-```text
-indicator_lots = equity * risk_percent / 100
-                 / (2N / tick_size * tick_value_loss)
-```
-
-Với ví dụ trên, công thức hiện tại cho `0.25` lot thay vì `0.50` lot. Do đó
-`InpRiskPercent=1` trong Indicator hiện có nghĩa là rủi ro lý thuyết tại stop
-`2N` bằng 1% equity; đây là cách sizing theo **rủi ro tại stop**, không phải
-cách định nghĩa Unit gốc theo biến động `1N`. Phần phân biệt này cần lưu ý khi
-so sánh khối lượng hiển thị với công thức Turtle gốc.
+`InpRiskPercent` đặt ngân sách biến động `1N` cho một Unit. Vì stop ban đầu ở
+`2N`, tổn thất lý thuyết của một Unit tại stop ban đầu xấp xỉ gấp đôi tỷ lệ
+được cấu hình, chưa tính gap, phí và trượt giá.

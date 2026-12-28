@@ -37,7 +37,7 @@ MetaEditor rồi kéo lên chart. Luật gốc Turtle được thiết kế cho 
 ## Tham số chính
 
 - `InpSystem`: chọn SYSTEM_1 hoặc SYSTEM_2.
-- `InpRiskPercent`: tính khối lượng tham chiếu cho 1 Unit.
+- `InpRiskPercent`: tính khối lượng tham chiếu cho 1 Unit theo biến động `1N`.
 - `InpAlerts`, `InpShowLabels`, `InpShowAddLabels`: điều khiển cảnh báo và nhãn.
 - `InpLabelLookback`: giới hạn số nến lịch sử dùng để vẽ nhãn; `0` hiển thị toàn bộ.
 Indicator chỉ chạy replay OHLC-only. Các tín hiệu và fill thứ tự không được

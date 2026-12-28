@@ -63,9 +63,8 @@ void CheckDirectionalRules(int direction, const string side,
    ZeroMemory(state);
    state.dir = direction;
    state.units = 2;
-   state.reduced = true;
    state.n = 1.0;
-   state.lastFill = 100.0;
+   state.lastFill = direction > 0 ? 120.0 : 80.0;
    state.stop[0] = direction > 0 ? 85.0 : 115.0;
    state.stop[1] = direction > 0 ? 98.0 : 102.0;
    o[55] = 100.0;
@@ -86,9 +85,8 @@ void CheckDirectionalRules(int direction, const string side,
    ZeroMemory(state);
    state.dir = direction;
    state.units = 1;
-   state.reduced = true;
    state.n = 1.0;
-   state.lastFill = 100.0;
+   state.lastFill = direction > 0 ? 120.0 : 80.0;
    state.stop[0] = direction > 0 ? 85.0 : 115.0;
    o[55] = direction > 0 ? 95.0 : 105.0;
    l[55] = direction > 0 ? 79.0 : 109.0;
@@ -107,9 +105,8 @@ void CheckDirectionalRules(int direction, const string side,
    ZeroMemory(state);
    state.dir = direction;
    state.units = 1;
-   state.reduced = true;
    state.n = 1.0;
-   state.lastFill = 100.0;
+   state.lastFill = direction > 0 ? 120.0 : 80.0;
    state.stop[0] = direction > 0 ? 85.0 : 115.0;
    o[55] = direction > 0 ? 95.0 : 105.0;
    h[55] = direction > 0 ? 101.0 : 111.0;
@@ -322,9 +319,8 @@ void OnStart()
    ZeroMemory(state);
    state.dir = 1;
    state.units = 2;
-   state.reduced = true;
    state.n = 1.0;
-   state.lastFill = 100.0;
+   state.lastFill = 120.0;
    state.stop[0] = 85.0;
    state.stop[1] = 98.0;
    l[0] = 80.0;
@@ -375,6 +371,47 @@ void OnStart()
 
    CheckDirectionalRules(1, "long", 280, 296);
    CheckDirectionalRules(-1, "short", 288, 297);
+
+   for(int direction = 1; direction >= -1; direction -= 2)
+   {
+      InitReplayData(direction, o, h, l, c);
+      ArrayResize(o, 57);
+      ArrayResize(h, 57);
+      ArrayResize(l, 57);
+      ArrayResize(c, 57);
+      ZeroMemory(state);
+      state.dir = direction;
+      state.units = 2;
+      state.n = 1.0;
+      state.lastFill = 100.0;
+      state.stop[0] = direction > 0 ? 95.0 : 105.0;
+      state.stop[1] = direction > 0 ? 98.0 : 102.0;
+      o[55] = direction > 0 ? 99.0 : 101.0;
+      h[55] = direction > 0 ? 99.5 : 103.0;
+      l[55] = direction > 0 ? 97.0 : 100.5;
+      c[55] = direction > 0 ? 97.5 : 102.5;
+      TurtleOHLCReplayStep(
+         state, params, 55, 1.0, o, h, l, c, bar);
+      bool partialStopApplied =
+         bar.exitCount == 1 &&
+         bar.exits[0].byStop &&
+         bar.exits[0].unitsLeft == 1 &&
+         state.units == 1;
+
+      o[56] = 100.0;
+      h[56] = direction > 0 ? 100.6 : 100.1;
+      l[56] = direction > 0 ? 99.5 : 99.4;
+      c[56] = direction > 0 ? 100.4 : 99.6;
+      TurtleOHLCReplayStep(
+         state, params, 56, 1.0, o, h, l, c, bar);
+      Check(direction > 0
+            ? "TC311_long_can_add_after_partial_stop"
+            : "TC312_short_can_add_after_partial_stop",
+            partialStopApplied &&
+            bar.addCount == 1 &&
+            bar.adds[0].price == (direction > 0 ? 100.5 : 99.5) &&
+            state.units == 2);
+   }
 
    PrintFormat("TestOHLCReplay: %d passed, %d failed",
                g_passed, g_failed);

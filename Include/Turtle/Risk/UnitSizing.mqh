@@ -15,9 +15,8 @@ double TurtleUnitLotsFromSpec(double n, double capital, double riskPercent,
       volumeMax < 0 ||
       volumeMax < volumeMin)
       return 0;
-   const double stopDistanceN = 2.0 * n;
    double lots = capital * riskPercent / 100.0
-                 / (stopDistanceN / tickSize * tickValueLoss);
+                 / (n / tickSize * tickValueLoss);
    lots = MathFloor(lots / volumeStep + 1e-8) * volumeStep;
    double adjustedMin =
       MathCeil(volumeMin / volumeStep - 1e-8) * volumeStep;

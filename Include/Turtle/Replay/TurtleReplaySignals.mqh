@@ -70,7 +70,7 @@ bool TurtleOHLCReplayResolveNextAdd(const State &s,
                                     double open, double high, double low,
                                     TurtleOHLCAddSignal &signal)
 {
-   if(s.dir == 0 || s.reduced || s.units >= MAX_UNITS)
+   if(s.dir == 0 || s.units >= MAX_UNITS)
       return false;
 
    double level = s.lastFill + s.dir * 0.5 * s.n;

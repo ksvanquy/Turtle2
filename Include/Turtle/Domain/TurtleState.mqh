@@ -19,7 +19,6 @@ struct State
 {
    int          dir;
    int          units;
-   bool         reduced;
    bool         isFailsafe;
    double       n;
    double       lastFill;

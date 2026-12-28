@@ -10,7 +10,6 @@ void OnStart()
    Check("TC017_flat_state_defaults",
          state.dir == 0 &&
          state.units == 0 &&
-         !state.reduced &&
          !state.isFailsafe &&
          state.n == 0.0 &&
          state.lastFill == 0.0);

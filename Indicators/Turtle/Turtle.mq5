@@ -221,6 +221,14 @@ int OnCalculate(const int rates_total,
 
    while(g_next < rates_total - 1)
    {
+      bool closingLiveBar =
+         !first &&
+         !refinementReplay &&
+         g_next == prev_calculated - 1;
+      if(closingLiveBar &&
+         !TurtleDrawingManagerRemoveAtTime(time[g_next]))
+         Print("Turtle: unable to remove labels from the closed candle");
+
       g_replayCheckpoints[g_next].beforeBar = g_state;
       TurtleBar replayBar;
       TurtleIndicatorReplayD1WithIntrabar(
