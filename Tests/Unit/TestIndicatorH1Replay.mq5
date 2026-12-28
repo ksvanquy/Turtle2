@@ -1,7 +1,7 @@
 #property script_show_inputs
 
 #include "..\TestSupport.mqh"
-#include <Turtle\Adapter\IndicatorIntrabarReplay.mqh>
+#include <Turtle\Replay\TurtleIntrabarReplay.mqh>
 
 void OnStart()
 {
@@ -37,7 +37,7 @@ void OnStart()
    d1Bar.exLo = 80.0;
 
    TurtleBar result;
-   int status = TurtleIndicatorIntrabarReplayRates(
+   int status = TurtleIntrabarReplayRates(
       before, after, params, day, 105.01, 89.0,
       10.0, 120.0, 80.0, d1Bar,
       rates, ArraySize(rates), result);
@@ -52,7 +52,7 @@ void OnStart()
    State unchanged;
    unchanged = before;
    TurtleBar fallbackBar;
-   status = TurtleIndicatorIntrabarReplayRates(
+   status = TurtleIntrabarReplayRates(
       before, unchanged, params, day, 105.02, 89.0,
       10.0, 120.0, 80.0, d1Bar,
       rates, ArraySize(rates), fallbackBar);

@@ -80,9 +80,10 @@ virtual trong nến đó.
 
 Chỉ các nến D1 còn cờ giả định sau Giai đoạn 1 mới thử refinement bằng H1.
 Adapter dùng API chung `TurtleIndicatorIntrabarReplay(PERIOD_H1, ...)`.
-Hàm này gọi `CopyRates` theo timeframe được truyền vào và chỉ replay các nến
-con có thời gian mở trong `[time[i], time[i] + 24h)`. Không yêu cầu đủ 24 nến;
-High/Low gộp phải khớp High/Low D1 trong sai số tối đa một tick.
+Adapter gọi `CopyRates` theo timeframe được truyền vào rồi chuyển rates cho
+`TurtleIntrabarReplayRates`. Replay layer chỉ dùng nến con có thời gian mở trong
+`[time[i], time[i] + 24h)` và không yêu cầu đủ 24 nến; High/Low gộp phải khớp
+High/Low D1 trong sai số tối đa một tick.
 
 Khi hợp lệ, duyệt H1 tăng dần theo thời gian và cập nhật state sau từng nến.
 N, Entry/Exit channels và Failsafe vẫn lấy từ D1 đã đóng. Nếu H1 thiếu hoặc

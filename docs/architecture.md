@@ -23,15 +23,16 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
   position thật và virtual trade; ghi cờ giả định mà không rollback state.
   Nhận OHLC arrays và các mức D1 cố định, không truy cập symbol/timeframe hoặc
   gọi `CopyRates`.
+- `TurtleIntrabarReplay.mqh`: lọc MqlRates trong ngày D1, xác minh High/Low
+  gộp so với D1, replay từng nến con và gộp events vào nến ngày.
 - `VirtualTrade.mqh`: virtual System 1 dùng cùng thứ tự Stop/channel và gap-open.
 
 ## Adapter
 
 - `IndicatorReplay.mqh`: gọi replay và chuyển kết quả thành presentation data; không
   gọi API chart hoặc thao tác buffer.
-- `IndicatorIntrabarReplay.mqh`: dùng timeframe được truyền vào để đọc H1/M1
-  bằng `CopyRates`, kiểm tra High/Low gộp so với D1 và replay OHLC intrabar.
-  M1 là tầng refinement fallback nếu H1 không dùng được hoặc vẫn còn giả định.
+- `IndicatorIntrabarReplay.mqh`: kiểm tra đồng bộ series và đọc H1/M1 bằng
+  `CopyRates` theo timeframe được truyền vào; chuyển rates cho replay logic.
   Khi series cần thiết tải muộn, indicator replay lại từ checkpoint trước ngày
   đang chờ.
 - `IndicatorPresentation.mqh`: kiểu dữ liệu trung gian cho giá trị plot và ý định
@@ -74,8 +75,9 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 ```text
 Market -> Domain
 Replay -> Domain + Market
-IndicatorIntrabarReplay(timeframe) -> CopyRates -> OHLC arrays -> Replay
-                                      ^ H1, M1 fallback
+TurtleIndicatorIntrabarReplay(timeframe)
+  -> CopyRates -> TurtleIntrabarReplayRates -> TurtleOHLCReplay
+H1 replay -> M1 replay when unavailable or still assumed
 IndicatorReplay -> Presentation Data
 Presentation Data -> IndicatorBuffers -> Indicator plots
 Presentation Data -> Turtle Drawing Adapter -> MT5DrawingEngine v1.0
