@@ -1,8 +1,8 @@
 # Turtle Indicator for MetaTrader 5
 
-Repo gồm Indicator Turtle và Mean Reversion EA. Indicator mô phỏng trạng thái
-Turtle, hiển thị kênh breakout, N, Unit, stop và tín hiệu, nhưng không mở hoặc
-quản lý lệnh giao dịch thực.
+Repo gồm các MT5 indicator Turtle, LuxAlgo và Mean Reversion. Indicator Turtle
+mô phỏng trạng thái, hiển thị kênh breakout, N, Unit, stop và tín hiệu, nhưng
+không mở hoặc quản lý lệnh giao dịch thực.
 
 ## Cấu trúc
 
@@ -52,16 +52,29 @@ Include/LuxAlgo/
     StructureEngine.mqh
     BreakDetector.mqh
     TrendClassifier.mqh
-Experts/MeanReversion_EA.mq5
 Indicators/Turtle/Turtle.mq5
+Indicators/LuxAlgo/LuxAlgo.mq5
+Indicators/MeanReversion/MeanReversion_ZScore.mq5
 Tests/
-Docs/mean-reversion-ea.md
+Docs/Indicators/
+  Turtle/
+    architecture.md
+    testing.md
+    strategy-rules.md
+  LuxAlgo/
+    architecture.md
+    testing.md
+    strategy-rules.md
+  MeanReversion/
+    architecture.md
+    testing.md
+    strategy-rules.md
 ```
 
 `Include/DrawingEngine/DrawingEngine.mqh` là thư viện `.mqh` dùng chung,
-độc lập với Turtle. Indicator mới include public header này, khởi tạo một
+độc lập với Turtle. Indicator dùng public header này, khởi tạo một
 `CDrawingEngine` bằng object prefix riêng, rồi gửi các `MT5DrawingRequest`;
-xem [kiến trúc Indicator](Docs/architecture.md) để biết các module và API.
+xem [kiến trúc theo indicator](Docs/architecture.md) để biết các module và API.
 `Include/EventEngine/EventEngine.mqh` cung cấp facade `CEventEngine` độc lập
 với indicator và domain cụ thể; mỗi indicator tạo instance riêng, không cần
 callback `OnInit()` do thư viện định nghĩa.
@@ -88,10 +101,20 @@ dùng đúng bản mới nhất trong repo. Có thể chỉ đồng bộ một l
 `.mq5` tương ứng trong MetaEditor để cập nhật `.ex5`; sau đó refresh EA trong
 Navigator/Strategy Tester. Luật gốc Turtle được thiết kế cho khung D1.
 
-## Mean Reversion EA
+## Tài liệu theo indicator
 
-Xem [tài liệu Mean Reversion EA](Docs/mean-reversion-ea.md) để biết chiến lược,
-tham số và cách backtest.
+- [Turtle](Docs/Indicators/Turtle/architecture.md):
+  [kiến trúc](Docs/Indicators/Turtle/architecture.md),
+  [kiểm thử](Docs/Indicators/Turtle/testing.md),
+  [chiến lược](Docs/Indicators/Turtle/strategy-rules.md).
+- [LuxAlgo](Docs/Indicators/LuxAlgo/architecture.md):
+  [kiến trúc](Docs/Indicators/LuxAlgo/architecture.md),
+  [kiểm thử](Docs/Indicators/LuxAlgo/testing.md),
+  [quy tắc cấu trúc](Docs/Indicators/LuxAlgo/strategy-rules.md).
+- [MeanReversion](Docs/Indicators/MeanReversion/architecture.md):
+  [kiến trúc](Docs/Indicators/MeanReversion/architecture.md),
+  [kiểm thử](Docs/Indicators/MeanReversion/testing.md),
+  [chiến lược](Docs/Indicators/MeanReversion/strategy-rules.md).
 
 ## Tham số chính của Indicator Turtle
 

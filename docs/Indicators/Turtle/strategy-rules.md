@@ -1,4 +1,4 @@
-# Luật chiến lược
+# Luật chiến lược Turtle
 
 Tài liệu này mô tả hành vi hiện tại của implementation; không thay thế quy định quản trị rủi ro ngoài repo.
 

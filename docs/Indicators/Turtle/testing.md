@@ -1,4 +1,4 @@
-# Kiểm thử Indicator
+# Kiểm thử Indicator Turtle
 
 ## Chuẩn bị
 
@@ -22,7 +22,6 @@ Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Unit`:
 - `TestIndicatorBuffers.mq5`
 - `TestDrawingManager.mq5`
 - `DrawingEngine\TestDrawingEngine.mq5`
-- `LuxAlgo\TestLuxAlgoStructure.mq5`
 
 ## Scenario tests
 
@@ -55,8 +54,6 @@ Chạy từng script trong `MQL5\Scripts\Turtle2Tests\Scenarios`:
   Rectangle, Arrow cùng Registry/Layout/Lifecycle.
 - Public `CDrawingEngine` facade khởi tạo bằng prefix, render request generic
   và clear object qua API độc lập; TC313/TC314 kiểm tra luồng này.
-- LuxAlgo tests verify timeframe context, pivot confirmation, break/trend
-  classification, and event storage filtering/statistics (TC401-TC404).
 - `DrawingEngine\Objects\DrawingObject.mqh` là lớp duy nhất gọi API
   Chart Objects; Turtle adapter chỉ chuyển presentation sang request generic.
 - Smoke tests tạo/xóa native Line, Rectangle và Arrow bên cạnh Text upsert hiện có.
