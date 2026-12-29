@@ -108,11 +108,29 @@ struct SCISD
    double level;
   };
 
+struct SCISDSearchState
+  {
+   int break_index;
+   int extreme_index;
+   int leg_index;
+   int bars_after_break;
+   double extreme;
+   double level;
+   bool done;
+  };
+
 struct SPatternWindow
   {
    datetime c2_close;
    datetime c3_end;
    datetime expire_time;
+  };
+
+struct SScanStats
+  {
+   int accepted;
+   int hidden;
+   int drawn;
   };
 
 datetime g_last_htf_time = 0;
@@ -140,13 +158,26 @@ bool ResolveTimeframes(const ENUM_CRT_TF_PAIR pair,
    return false;
   }
 
+bool ValidateConfig(const SCRTConfig &cfg)
+  {
+   if(PeriodSeconds(cfg.htf)<=0 || PeriodSeconds(cfg.ltf)<=0)
+      return false;
+
+   if(PeriodSeconds(cfg.ltf)>=PeriodSeconds(cfg.htf))
+      return false;
+
+   if(cfg.lookback<10 || cfg.max_patterns<1)
+      return false;
+
+   if(cfg.cisd_lookback<1)
+      return false;
+
+   return true;
+  }
+
 bool BuildConfig(SCRTConfig &cfg)
   {
    if(!ResolveTimeframes(InpTimeframePair,cfg.htf,cfg.ltf))
-      return false;
-
-   if(PeriodSeconds(cfg.htf)<=0 || PeriodSeconds(cfg.ltf)<=0 ||
-      PeriodSeconds(cfg.ltf)>=PeriodSeconds(cfg.htf))
       return false;
 
    cfg.lookback=MathMax(10,InpLookbackBars);
@@ -163,7 +194,8 @@ bool BuildConfig(SCRTConfig &cfg)
    cfg.show_labels=InpShowLabels;
    cfg.debug=InpEnableDebugLog;
    cfg.prefix=InpObjectPrefix;
-   return true;
+
+   return ValidateConfig(cfg);
   }
 
 void Log(const SCRTConfig &cfg,const string message)
@@ -203,7 +235,8 @@ bool LoadHTFData(const SCRTConfig &cfg,
 
 bool ResolvePatternWindow(const SCRTConfig &cfg,
                           const datetime c2_start,
-                          SPatternWindow &window)
+                          SPatternWindow &window,
+                          bool &data_incomplete)
   {
    window.c2_close=0;
    window.c3_end=0;
@@ -212,14 +245,14 @@ bool ResolvePatternWindow(const SCRTConfig &cfg,
    int shift=iBarShift(_Symbol,cfg.htf,c2_start,true);
    if(shift<1)
      {
-      g_data_incomplete=true;
+      data_incomplete=true;
       return false;
      }
 
    window.c2_close=iTime(_Symbol,cfg.htf,shift-1);
    if(window.c2_close<=0)
      {
-      g_data_incomplete=true;
+      data_incomplete=true;
       return false;
      }
 
@@ -245,7 +278,8 @@ int LoadLTFData(const SCRTConfig &cfg,
                 double &open[],
                 double &high[],
                 double &low[],
-                double &close[])
+                double &close[],
+                bool &data_incomplete)
   {
    ArraySetAsSeries(time,false);
    ArraySetAsSeries(open,false);
@@ -256,7 +290,7 @@ int LoadLTFData(const SCRTConfig &cfg,
    int n=CopyTime(_Symbol,cfg.ltf,from_time,to_time,time);
    if(n<=0)
      {
-      g_data_incomplete=true;
+      data_incomplete=true;
       return 0;
      }
 
@@ -266,7 +300,7 @@ int LoadLTFData(const SCRTConfig &cfg,
    int d=CopyClose(_Symbol,cfg.ltf,from_time,to_time,close);
    if(a<n || b<n || c<n || d<n)
      {
-      g_data_incomplete=true;
+      data_incomplete=true;
       return 0;
      }
 
@@ -379,23 +413,32 @@ bool IsInvalidated(const SCRTConfig &cfg,const SCRTPattern &pattern,
    return cfg.invalid_mode==INVALID_BY_WICK ? high>pattern.stop : close>pattern.stop;
   }
 
-// Track the most extreme post-sweep leg and its CISD reference level.
+void InitializeCISDSearch(const bool bull,
+                          const bool enabled,
+                          SCISDSearchState &search)
+  {
+   search.break_index=-1;
+   search.extreme_index=-1;
+   search.leg_index=-1;
+   search.bars_after_break=0;
+   search.extreme=bull ? DBL_MAX : -DBL_MAX;
+   search.level=0.0;
+   search.done=!enabled;
+  }
+
 void UpdateCISDExtreme(const bool bull,const int i,
                        const double &open[],
                        const double &high[],
                        const double &low[],
                        const double &close[],
-                       int &extreme_index,
-                       int &leg_index,
-                       double &extreme,
-                       double &level)
+                       SCISDSearchState &search)
   {
-   bool new_extreme=bull ? low[i]<extreme : high[i]>extreme;
+   bool new_extreme=bull ? low[i]<search.extreme : high[i]>search.extreme;
    if(!new_extreme)
       return;
 
-   extreme=bull ? low[i] : high[i];
-   extreme_index=i;
+   search.extreme=bull ? low[i] : high[i];
+   search.extreme_index=i;
 
    int k=i;
    bool counter=bull ? close[k]<open[k] : close[k]>open[k];
@@ -410,19 +453,191 @@ void UpdateCISDExtreme(const bool bull,const int i,
      {
       while(k>0 && (bull ? close[k-1]<open[k-1] : close[k-1]>open[k-1]))
          k--;
-      level=open[k];
-      leg_index=k;
+
+      search.level=open[k];
+      search.leg_index=k;
      }
    else
      {
-      level=bull ? high[i] : low[i];
-      leg_index=i;
+      search.level=bull ? high[i] : low[i];
+      search.leg_index=i;
      }
   }
 
-void EvaluatePattern(const SCRTConfig &cfg,
+bool DetectCISD(const SCRTConfig &cfg,
+                const SCRTPattern &pattern,
+                const SPatternWindow &window,
+                const int i,
+                const datetime bar_time,
+                const bool after_c2,
+                const double &open[],
+                const double &high[],
+                const double &low[],
+                const double &close[],
+                const datetime &time[],
+                SCISDSearchState &search,
+                SCISD &cisd)
+  {
+   if(search.done)
+      return false;
+
+   if(window.c3_end>0 && bar_time>=window.c3_end)
+     {
+      search.done=true;
+      return false;
+     }
+
+   if(search.break_index<0)
+     {
+      bool broke=pattern.bull ?
+                 low[i]<pattern.c1_low :
+                 high[i]>pattern.c1_high;
+
+      if(broke)
+         search.break_index=i;
+     }
+
+   if(search.break_index<0)
+      return false;
+
+   search.bars_after_break++;
+
+   if(search.bars_after_break>cfg.cisd_lookback)
+     {
+      search.done=true;
+      return false;
+     }
+
+   UpdateCISDExtreme(pattern.bull,i,open,high,low,close,search);
+
+   if(after_c2 && search.extreme_index>=0 && i>search.extreme_index)
+     {
+      bool triggered=pattern.bull ?
+                     close[i]>search.level :
+                     close[i]<search.level;
+
+      if(triggered)
+        {
+         cisd.found=true;
+         cisd.leg_time=time[search.leg_index];
+         cisd.trigger_time=bar_time;
+         cisd.level=search.level;
+         search.done=true;
+         return true;
+        }
+     }
+
+   return false;
+  }
+
+bool CheckPatternExpiration(const SPatternWindow &window,
+                            const datetime bar_time,
+                            const bool after_c2,
+                            SCRTPattern &pattern)
+  {
+   if(!after_c2 || window.expire_time<=0 ||
+      bar_time<window.expire_time)
+      return false;
+
+   if(pattern.state==CRT_VALID)
+     {
+      pattern.state=CRT_EXPIRED;
+      pattern.state_time=window.expire_time;
+     }
+
+   return true;
+  }
+
+bool CheckPatternInvalidation(const SCRTConfig &cfg,
+                              const SCRTPattern &pattern,
+                              const double high,
+                              const double low,
+                              const double close)
+  {
+   if(pattern.state!=CRT_VALID && pattern.state!=CRT_CISD)
+      return false;
+
+   return IsInvalidated(cfg,pattern,high,low,close);
+  }
+
+void UpdatePatternTargets(SCRTPattern &pattern,
+                          const datetime bar_time,
+                          const bool after_c2,
+                          const double high,
+                          const double low)
+  {
+   if(!after_c2)
+      return;
+
+   if(pattern.state==CRT_VALID || pattern.state==CRT_CISD)
+     {
+      bool tp1=pattern.bull ?
+               high>=pattern.c1_mid :
+               low<=pattern.c1_mid;
+
+      if(tp1)
+        {
+         pattern.state=CRT_TP1;
+         pattern.state_time=bar_time;
+        }
+     }
+
+   if(pattern.state==CRT_TP1)
+     {
+      bool tp2=pattern.bull ?
+               high>=pattern.c1_high :
+               low<=pattern.c1_low;
+
+      if(tp2)
+        {
+         pattern.state=CRT_TP2;
+         pattern.state_time=bar_time;
+        }
+     }
+  }
+
+bool ProcessPatternBar(const SCRTConfig &cfg,
+                       SCRTPattern &pattern,
+                       SCISD &cisd,
+                       const SPatternWindow &window,
+                       const int i,
+                       const datetime &time[],
+                       const double &open[],
+                       const double &high[],
+                       const double &low[],
+                       const double &close[],
+                       SCISDSearchState &search)
+  {
+   datetime bar_time=time[i];
+   bool after_c2=(bar_time>=window.c2_close);
+
+   if(CheckPatternExpiration(window,bar_time,after_c2,pattern))
+      return true;
+
+   if(after_c2 &&
+      CheckPatternInvalidation(cfg,pattern,high[i],low[i],close[i]))
+     {
+      pattern.state=CRT_INVALID;
+      pattern.state_time=bar_time;
+      return true;
+     }
+
+   bool cisd_triggered=DetectCISD(cfg,pattern,window,i,bar_time,
+                                  after_c2,open,high,low,close,
+                                  time,search,cisd);
+
+   if(cisd_triggered && pattern.state==CRT_VALID)
+      pattern.state=CRT_CISD;
+
+   UpdatePatternTargets(pattern,bar_time,after_c2,high[i],low[i]);
+
+   return pattern.state==CRT_TP2;
+  }
+
+bool EvaluatePattern(const SCRTConfig &cfg,
                      SCRTPattern &pattern,
-                     SCISD &cisd)
+                     SCISD &cisd,
+                     bool &data_incomplete)
   {
    cisd.found=false;
    cisd.leg_time=0;
@@ -430,113 +645,32 @@ void EvaluatePattern(const SCRTConfig &cfg,
    cisd.level=0.0;
 
    SPatternWindow window;
-   if(!ResolvePatternWindow(cfg,pattern.c2_time,window))
-      return;
+   if(!ResolvePatternWindow(cfg,pattern.c2_time,window,data_incomplete))
+      return false;
 
-   datetime stop_time=(window.expire_time>0 ? window.expire_time : TimeCurrent());
+   datetime stop_time=(window.expire_time>0 ?
+                       window.expire_time : TimeCurrent());
+
    if(stop_time>TimeCurrent())
       stop_time=TimeCurrent();
 
    datetime time[];
    double open[],high[],low[],close[];
-   int count=LoadLTFData(cfg,pattern.c2_time,stop_time,time,open,high,low,close);
-   if(count<=0)
-      return;
 
-   int break_index=-1;
-   int extreme_index=-1;
-   int leg_index=-1;
-   int bars_after_break=0;
-   double extreme=pattern.bull ? DBL_MAX : -DBL_MAX;
-   double cisd_level=0.0;
-   bool cisd_done=!cfg.show_cisd;
+   int count=LoadLTFData(cfg,pattern.c2_time,stop_time,
+                         time,open,high,low,close,data_incomplete);
+
+   if(count<=0)
+      return false;
+
+   SCISDSearchState search;
+   InitializeCISDSearch(pattern.bull,cfg.show_cisd,search);
 
    for(int i=0;i<count;i++)
      {
-      datetime bar_time=time[i];
-      bool after_c2=(bar_time>=window.c2_close);
-
-      if(after_c2 && window.expire_time>0 && bar_time>=window.expire_time)
-        {
-         if(pattern.state==CRT_VALID)
-           {
-            pattern.state=CRT_EXPIRED;
-            pattern.state_time=window.expire_time;
-           }
+      if(ProcessPatternBar(cfg,pattern,cisd,window,i,
+                           time,open,high,low,close,search))
          break;
-        }
-
-      // Lifecycle priority: invalidation is evaluated before CISD and targets.
-      if(after_c2 && (pattern.state==CRT_VALID || pattern.state==CRT_CISD))
-        {
-         if(IsInvalidated(cfg,pattern,high[i],low[i],close[i]))
-           {
-            pattern.state=CRT_INVALID;
-            pattern.state_time=bar_time;
-            break;
-           }
-        }
-
-      if(!cisd_done)
-        {
-         if(window.c3_end>0 && bar_time>=window.c3_end)
-            cisd_done=true;
-
-         if(!cisd_done && break_index<0)
-           {
-            bool broke=pattern.bull ? low[i]<pattern.c1_low : high[i]>pattern.c1_high;
-            if(broke)
-               break_index=i;
-           }
-
-         if(!cisd_done && break_index>=0)
-           {
-            bars_after_break++;
-            if(bars_after_break>cfg.cisd_lookback)
-               cisd_done=true;
-            else
-              {
-               UpdateCISDExtreme(pattern.bull,i,open,high,low,close,
-                                 extreme_index,leg_index,extreme,cisd_level);
-
-               if(after_c2 && extreme_index>=0 && i>extreme_index)
-                 {
-                  bool triggered=pattern.bull ? close[i]>cisd_level : close[i]<cisd_level;
-                  if(triggered)
-                    {
-                     cisd.found=true;
-                     cisd.leg_time=time[leg_index];
-                     cisd.trigger_time=bar_time;
-                     cisd.level=cisd_level;
-                     if(pattern.state==CRT_VALID)
-                        pattern.state=CRT_CISD;
-                     cisd_done=true;
-                    }
-                 }
-              }
-           }
-        }
-
-      if(after_c2 && (pattern.state==CRT_VALID || pattern.state==CRT_CISD))
-        {
-         bool tp1=pattern.bull ? high[i]>=pattern.c1_mid : low[i]<=pattern.c1_mid;
-         if(tp1)
-           {
-            pattern.state=CRT_TP1;
-            pattern.state_time=bar_time;
-           }
-        }
-
-      if(after_c2 && pattern.state==CRT_TP1)
-        {
-         bool tp2=pattern.bull ? high[i]>=pattern.c1_high : low[i]<=pattern.c1_low;
-         if(tp2)
-           {
-            pattern.state=CRT_TP2;
-            pattern.state_time=bar_time;
-            break;
-           }
-        }
      }
 
    if(pattern.state==CRT_VALID && window.expire_time>0 &&
@@ -549,6 +683,8 @@ void EvaluatePattern(const SCRTConfig &cfg,
    Log(cfg,"C2="+TimeToString(pattern.c2_time,TIME_DATE|TIME_MINUTES)+
            " state="+StateText(pattern.state)+
            " CISD="+(cisd.found ? "found" : "none"));
+
+   return true;
   }
 
 //====================================================================
@@ -677,6 +813,77 @@ void OnDeinit(const int reason)
    ChartRedraw(0);
   }
 
+bool ShouldUpdate(const datetime current_htf,
+                  const datetime current_ltf,
+                  const int prev_calculated)
+  {
+   if(current_htf<=0 || current_ltf<=0)
+      return false;
+
+   if(prev_calculated<=0)
+      return true;
+
+   return current_htf!=g_last_htf_time ||
+          current_ltf!=g_last_ltf_time;
+  }
+
+bool ScanPatterns(const SCRTConfig &cfg,
+                  const bool draw_range,
+                  const bool draw_setup,
+                  SScanStats &stats,
+                  bool &data_incomplete)
+  {
+   stats.accepted=0;
+   stats.hidden=0;
+   stats.drawn=0;
+
+   datetime htf_time[];
+   double htf_open[],htf_high[],htf_low[],htf_close[];
+   int available=0;
+
+   if(!LoadHTFData(cfg,htf_time,htf_open,htf_high,htf_low,
+                   htf_close,available))
+     {
+      Log(cfg,"Waiting for HTF history.");
+      return false;
+     }
+
+   ClearDrawings(cfg);
+
+   int first_c2=cfg.wait_c3_closed ? 2 : 1;
+   int max_c2=available-2;
+
+   for(int index=first_c2;
+       (draw_range || draw_setup) &&
+       index<=max_c2 &&
+       stats.drawn<cfg.max_patterns;
+       index++)
+     {
+      SCRTPattern pattern;
+
+      if(!DetectCRT(cfg,index,htf_time,htf_open,htf_high,
+                    htf_low,htf_close,pattern))
+         continue;
+
+      stats.accepted++;
+
+      SCISD cisd;
+      if(!EvaluatePattern(cfg,pattern,cisd,data_incomplete))
+         continue;
+
+      if(cfg.hide_finished && IsFinished(pattern.state))
+        {
+         stats.hidden++;
+         continue;
+        }
+
+      DrawPattern(cfg,pattern,cisd,draw_range,draw_setup);
+      stats.drawn++;
+     }
+
+   return true;
+  }
+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
                 const int begin,
@@ -688,66 +895,25 @@ int OnCalculate(const int rates_total,
 
    datetime current_htf=iTime(_Symbol,cfg.htf,0);
    datetime current_ltf=iTime(_Symbol,cfg.ltf,0);
-   if(current_htf<=0 || current_ltf<=0)
-      return 0;
 
-   if(prev_calculated>0 &&
-      current_htf==g_last_htf_time &&
-      current_ltf==g_last_ltf_time)
-      return rates_total;
-
-   datetime htf_time[];
-   double htf_open[],htf_high[],htf_low[],htf_close[];
-   int available=0;
-   if(!LoadHTFData(cfg,htf_time,htf_open,htf_high,htf_low,htf_close,available))
-     {
-      Log(cfg,"Waiting for HTF history.");
-      return 0;
-     }
+   if(!ShouldUpdate(current_htf,current_ltf,prev_calculated))
+      return (current_htf>0 && current_ltf>0) ? rates_total : 0;
 
    g_data_incomplete=false;
-   ClearDrawings(cfg);
 
    bool draw_range=((ENUM_TIMEFRAMES)_Period==cfg.htf);
    bool draw_setup=((ENUM_TIMEFRAMES)_Period==cfg.ltf);
 
-   int first_c2=cfg.wait_c3_closed ? 2 : 1;
-   int drawn=0;
-   int accepted=0;
-   int hidden=0;
-   int max_c2=available-2;
+   SScanStats stats;
+   if(!ScanPatterns(cfg,draw_range,draw_setup,stats,g_data_incomplete))
+      return 0;
 
-   for(int index=first_c2;
-       (draw_range || draw_setup) && index<=max_c2 &&
-       drawn<cfg.max_patterns;
-       index++)
-     {
-      SCRTPattern pattern;
-      if(!DetectCRT(cfg,index,htf_time,htf_open,htf_high,htf_low,htf_close,pattern))
-         continue;
-
-      accepted++;
-      SCISD cisd;
-      EvaluatePattern(cfg,pattern,cisd);
-
-      if(cfg.hide_finished && IsFinished(pattern.state))
-        {
-         hidden++;
-         continue;
-        }
-
-      DrawPattern(cfg,pattern,cisd,draw_range,draw_setup);
-      drawn++;
-     }
-
-   Log(cfg,"Scan complete | HTF bars="+IntegerToString(available)+
-           " | accepted="+IntegerToString(accepted)+
-           " | hidden="+IntegerToString(hidden)+
-           " | drawn="+IntegerToString(drawn));
+   Log(cfg,"Scan complete | accepted="+IntegerToString(stats.accepted)+
+           " | hidden="+IntegerToString(stats.hidden)+
+           " | drawn="+IntegerToString(stats.drawn));
 
    if(g_data_incomplete)
      {
-      // Do not cache an incomplete pass. Retry on the next tick.
       g_last_htf_time=0;
       g_last_ltf_time=0;
       return rates_total;
