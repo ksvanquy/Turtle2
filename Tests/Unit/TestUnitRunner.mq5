@@ -13,6 +13,8 @@ void OnStart()
    Print("- TestIndicatorReplay.mq5");
    Print("- TestIndicatorBuffers.mq5");
    Print("- TestDrawingManager.mq5");
+   Print("- DrawingEngine\\TestDrawingEngine.mq5");
+   Print("- LuxAlgo\\TestLuxAlgoStructure.mq5");
    Print("- TestTurtleState.mq5");
    Print("- TestVirtualTrade.mq5");
 

@@ -131,18 +131,24 @@ void OnStart()
    genericRequest.clr = clrBlue;
    genericRequest.style = STYLE_SOLID;
    genericRequest.width = 1;
+   genericRequest.back = true;
+   genericRequest.rayRight = false;
    genericPlacement.key = genericRequest.key;
    genericPlacement.valid = true;
    genericPlacement.time = genericRequest.time1;
    genericPlacement.price = genericRequest.price1;
    genericPlacement.anchor = ANCHOR_LEFT;
-   string genericPrefix = "MT5DE_TEST_";
+   string genericPrefix = "DRAWING_ENGINE_TEST_";
    bool genericCreated = false;
    bool genericUpdated = MT5DrawingObjectUpsert(
       genericPrefix, genericRequest, genericPlacement, genericCreated);
    Check("TC272_engine_creates_native_line",
          genericUpdated && genericCreated &&
-         MT5DrawingObjectExists(genericPrefix, genericRequest.key));
+         MT5DrawingObjectExists(genericPrefix, genericRequest.key) &&
+         ObjectGetInteger(
+            0, genericPrefix + genericRequest.key, OBJPROP_BACK) != 0 &&
+         ObjectGetInteger(
+            0, genericPrefix + genericRequest.key, OBJPROP_RAY_RIGHT) == 0);
    MT5DrawingObjectDelete(genericPrefix, genericRequest.key);
 
    genericRequest.key = "generic_rectangle";

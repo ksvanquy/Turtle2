@@ -2,7 +2,7 @@
 #define TURTLE_ADAPTER_DRAWING_REGISTRY_MQH
 
 #include <Turtle\Adapter\DrawingTypes.mqh>
-#include <MT5DrawingEngine\MT5DrawingEngine.mqh>
+#include <DrawingEngine\DrawingEngine.mqh>
 
 #define TURTLE_DRAWING_TAG_ADD 1
 

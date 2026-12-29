@@ -13,11 +13,62 @@ Include/Turtle/
   Replay/
   Adapter/
   Risk/
+Include/DataEngine/
+  Cache/
+  Core/
+  Domain/
+  Provider/
+  Series/
+Include/TimeframeEngine/
+  Core/
+  Detection/
+  Domain/
+  Synchronization/
+Include/DrawingEngine/
+  Core/
+  Layout/
+  Lifecycle/
+  Objects/
+Include/EventEngine/
+  EventEngine.mqh
+  Core/
+  Dispatch/
+  Domain/
+  Lifecycle/
+  Store/
+Include/LuxAlgo/
+  Adapter/
+    DrawingAdapter.mqh
+    TimeframeManager.mqh
+  Domain/
+  Events/
+    EventRecorder.mqh
+    EventStore.mqh
+    Events.mqh
+  Runtime/
+    LuxAlgoRuntime.mqh
+  Structure/
+    PivotDetector.mqh
+    StructureEngine.mqh
+    BreakDetector.mqh
+    TrendClassifier.mqh
 Experts/MeanReversion_EA.mq5
 Indicators/Turtle/Turtle.mq5
 Tests/
 Docs/mean-reversion-ea.md
 ```
+
+`Include/DrawingEngine/DrawingEngine.mqh` là thư viện `.mqh` dùng chung,
+độc lập với Turtle. Indicator mới include public header này, khởi tạo một
+`CDrawingEngine` bằng object prefix riêng, rồi gửi các `MT5DrawingRequest`;
+xem [kiến trúc Indicator](Docs/architecture.md) để biết các module và API.
+`Include/EventEngine/EventEngine.mqh` cung cấp facade `CEventEngine` độc lập
+với indicator và domain cụ thể; mỗi indicator tạo instance riêng, không cần
+callback `OnInit()` do thư viện định nghĩa.
+LuxAlgo tách Structure, Events, Runtime và Adapter trong `Include/LuxAlgo`.
+`CLuxAlgoRuntime` sở hữu state, khởi tạo `CEventEngine`/`CDrawingEngine` và
+inject chúng vào các adapter; Events giữ payload structure riêng. Các module
+không gọi trực tiếp Chart Objects.
 
 ## Đồng bộ code MT5
 

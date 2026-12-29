@@ -11,8 +11,24 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $mappings = @(
     @{
-        Source = Join-Path $repoRoot 'Include\MT5DrawingEngine'
-        Destination = Join-Path $Mql5Path 'Include\MT5DrawingEngine'
+        Source = Join-Path $repoRoot 'Include\DataEngine'
+        Destination = Join-Path $Mql5Path 'Include\DataEngine'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Include\EventEngine'
+        Destination = Join-Path $Mql5Path 'Include\EventEngine'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Include\DrawingEngine'
+        Destination = Join-Path $Mql5Path 'Include\DrawingEngine'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Include\LuxAlgo'
+        Destination = Join-Path $Mql5Path 'Include\LuxAlgo'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Include\TimeframeEngine'
+        Destination = Join-Path $Mql5Path 'Include\TimeframeEngine'
     },
     @{
         Source = Join-Path $repoRoot 'Include\Turtle'
@@ -82,36 +98,6 @@ function Sync-MT5Files {
         }
     }
 
-    $legacyDrawingEnginePath = Join-Path `
-        (Join-Path $Mql5Path 'Include\MT5DrawingEngine') 'v1.0'
-    if (Test-Path -LiteralPath $legacyDrawingEnginePath -PathType Container) {
-        $legacyFiles = @(
-            'MT5DrawingEngine.mqh',
-            'Core\DrawingConfig.mqh',
-            'Core\DrawingRegistry.mqh',
-            'Core\DrawingTypes.mqh',
-            'Layout\DrawingLayout.mqh',
-            'Lifecycle\DrawingLifecycle.mqh',
-            'Objects\DrawingObject.mqh'
-        )
-        $unexpectedFiles = @(
-            Get-ChildItem -LiteralPath $legacyDrawingEnginePath -File -Recurse -Force |
-                ForEach-Object {
-                    $relativePath = $_.FullName.Substring(
-                        $legacyDrawingEnginePath.Length).TrimStart('\')
-                    if ($legacyFiles -notcontains $relativePath) {
-                        $relativePath
-                    }
-                }
-        )
-        if ($unexpectedFiles.Count -gt 0) {
-            throw "Legacy drawing-engine folder contains unexpected files: $($unexpectedFiles -join ', ')"
-        }
-
-        Remove-Item -LiteralPath $legacyDrawingEnginePath -Recurse -Force
-        Write-Host "Removed obsolete MT5DrawingEngine\v1.0 folder."
-    }
-
     foreach ($obsoleteAdapterFile in @('DrawingObject.mqh', 'DrawingLayout.mqh')) {
         $sourceFile = Join-Path `
             $repoRoot "Include\Turtle\Adapter\$obsoleteAdapterFile"
@@ -121,6 +107,21 @@ function Sync-MT5Files {
             (Test-Path -LiteralPath $destinationFile -PathType Leaf)) {
             Remove-Item -LiteralPath $destinationFile -Force
             Write-Host "Removed obsolete Turtle adapter $obsoleteAdapterFile."
+        }
+    }
+
+    $obsoleteLuxAlgoFiles = @(
+        'Adapter\EventStore.mqh',
+        'Structure\EventRecorder.mqh'
+    )
+    foreach ($relativePath in $obsoleteLuxAlgoFiles) {
+        $sourceFile = Join-Path $repoRoot "Include\LuxAlgo\$relativePath"
+        $destinationFile = Join-Path `
+            $Mql5Path "Include\LuxAlgo\$relativePath"
+        if (-not (Test-Path -LiteralPath $sourceFile) -and
+            (Test-Path -LiteralPath $destinationFile -PathType Leaf)) {
+            Remove-Item -LiteralPath $destinationFile -Force
+            Write-Host "Removed obsolete LuxAlgo module $relativePath."
         }
     }
 

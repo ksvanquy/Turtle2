@@ -46,9 +46,9 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 - `IndicatorBuffers.mqh`: bind indicator buffers, cấu hình plot và map
   presentation data vào buffers. Indicator buffers là một cơ chế hiển thị riêng.
 
-## MT5 Drawing Engine
+## Drawing Engine
 
-- Public entry point: `Include/MT5DrawingEngine/MT5DrawingEngine.mqh`.
+- Public entry point: `Include/DrawingEngine/DrawingEngine.mqh`.
 - Phiên bản hiện tại là `1.0.0`, khai báo trong `Core/DrawingConfig.mqh`.
 - Thư viện độc lập với Turtle, Indicator Presentation và indicator buffers; dùng
   MQL5 native Chart Objects, hỗ trợ Text, Line, Rectangle và Arrow.
@@ -60,6 +60,10 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
   tránh va chạm; Line, Rectangle và Arrow giữ tọa độ thời gian/giá native.
 - `Lifecycle/DrawingLifecycle.mqh`: điều phối refresh, hide, remove, prune và
   clear theo registry cùng object prefix.
+- `CDrawingEngine`: facade công khai để khởi tạo một engine với prefix riêng,
+  upsert request và gọi refresh/remove/prune/clear mà không phụ thuộc Turtle.
+  Mỗi Indicator dùng một facade và prefix riêng; registry có phạm vi trong từng
+  Indicator. API cấp thấp vẫn có thể dùng trực tiếp khi cần.
 
 ## Turtle drawing adapter
 
@@ -67,10 +71,70 @@ Các module này tính giá trị thuần từ OHLC, không truy cập chart ho�
 - `DrawingRegistry.mqh`: chuyển nhãn presentation thành request generic, gắn tag
   cho Add labels và cung cấp snapshot nhãn cho adapter.
 - `DrawingManager.mqh`: áp dụng tùy chọn hiển thị Turtle rồi ủy quyền layout và
-  vòng đời object cho MT5 Drawing Engine.
+  vòng đời object cho Drawing Engine.
 - Không còn `DrawingObject.mqh` hay `DrawingLayout.mqh` wrapper trong Turtle;
   logic generic chỉ nằm trong thư viện dùng chung.
 - Event label ID dùng timestamp cùng loại event và sequence, không dùng bar index.
+
+## EventEngine shared event module
+
+- `EventEngine/EventEngine.mqh`: facade `CEventEngine` composition of the generic
+  factory, ID generator, store, dispatcher and lifecycle components.
+- Each indicator owns its own engine instance. The header has no indicator
+  callbacks, global event instances or domain-specific event creation logic.
+- Event sources and types are supplied by the caller; domain-specific payloads
+  stay in the corresponding adapter.
+
+## LuxAlgo structure modules
+
+- `Domain/StructureTypes.mqh`: định nghĩa stream, break, timeframe context,
+  structure event, filter và thống kê. `SLuxAlgoTimeframeState` đóng gói
+  `SLuxAlgoEngineState` cùng context; engine state không lưu bản sao timeframe.
+- `Structure/PivotDetector.mqh`: phát hiện Swing High/Low, không phụ thuộc chart hay
+  event storage.
+- `Structure/BreakDetector.mqh`: phát hiện break từ pivot state và close.
+- `Structure/TrendClassifier.mqh`: chỉ phân loại chuyển trạng thái thành BOS hoặc CHoCH.
+- `Structure/StructureEngine.mqh`: điều phối PivotDetector, BreakDetector,
+  TrendClassifier và tạo structure event qua EventRecorder; reset calculation
+  state nhưng giữ nguyên timeframe context.
+- `Adapter/TimeframeManager.mqh`: tạo context/label timeframe. Hiện tại giữ nguyên
+  hành vi tính trên timeframe của chart; không tự thêm timeframe MTF.
+- `Events/EventRecorder.mqh`: chuyển break thành structure event, sau đó map
+  payload thành event tổng quát qua `CEventEngine`.
+- `Events/EventStore.mqh`: dùng `CEventEngine` làm history, lifecycle và
+  dispatch backend, đồng thời lưu payload structure để query theo timeframe,
+  loại, tag, bias và thống kê.
+- `Events/Events.mqh`: facade LuxAlgo ghi và truy vấn event; payload riêng
+  không được đưa vào EventEngine; Runtime inject `CEventEngine` vào facade.
+- `Adapter/DrawingAdapter.mqh`: class adapter chuyển event thành request cho
+  `DrawingEngine`; Runtime inject engine instance, adapter không tự tạo
+  singleton hoặc tính cấu trúc.
+- `Runtime/LuxAlgoRuntime.mqh`: `CLuxAlgoRuntime` sở hữu timeframe state,
+  `CEventEngine`, `CDrawingEngine`, Events và DrawingAdapter; inject hai engine
+  vào adapter rồi điều phối initialize, reset, xử lý từng bar, refresh và
+  deinitialize.
+- `LuxAlgo.mq5` giữ callback MT5, inputs, buffers và chọn range; gọi Runtime
+  để xử lý các bar.
+
+Các module dùng chung kiểu dữ liệu từ Domain theo một chiều. EventStore và
+DrawingAdapter không phụ thuộc lẫn nhau; `Events` chỉ phụ thuộc các component
+generic của EventEngine và không phụ thuộc StructureEngine. Runtime phụ thuộc
+các module để điều phối, các module không phụ thuộc ngược lại vào Runtime.
+
+```text
+LuxAlgo callbacks -> range selection -> CLuxAlgoRuntime
+CLuxAlgoRuntime -> CEventEngine + CDrawingEngine
+CLuxAlgoRuntime -> TimeframeManager -> SLuxAlgoTimeframeState -> StructureEngine
+StructureEngine -> PivotDetector + BreakDetector + TrendClassifier
+StructureEngine -> EventRecorder -> StructureEvent -> Events
+Events -> CEventEngine -> factory + store + lifecycle + dispatcher
+StructureEvent -> DrawingAdapter -> CDrawingEngine -> Chart Objects
+```
+
+Indicator khác có thể dùng thư viện qua
+`#include <DrawingEngine\DrawingEngine.mqh>`, tạo một
+`CDrawingEngine`, khởi tạo bằng prefix riêng rồi gửi `MT5DrawingRequest`.
+Prefix cần phân biệt với các Indicator/EA khác đang vẽ trên cùng chart.
 
 ## Risk
 
@@ -88,17 +152,18 @@ H1 replay -> M1 replay when unavailable or still assumed
 IndicatorReplayController -> replay checkpoints and pending refinement
 IndicatorReplay -> Presentation Data
 Presentation Data -> IndicatorBuffers -> Indicator plots
-Presentation Data -> Turtle Drawing Adapter -> MT5DrawingEngine v1.0
+Presentation Data -> Turtle Drawing Adapter -> DrawingEngine v1.0
 IndicatorStatus -> live labels + Comment + alerts
-MT5DrawingEngine -> Registry + Layout + Lifecycle
-MT5DrawingEngine -> native Chart Objects
+DrawingEngine -> Registry + Layout + Lifecycle
+DrawingEngine -> native Chart Objects
 Indicator -> Adapter + Risk
 ```
 
-Include public entry point bằng `<MT5DrawingEngine\MT5DrawingEngine.mqh>`.
-`Scripts/Sync-MT5.ps1` đồng bộ package ở root `Include/MT5DrawingEngine` cùng
-indicator/includes vào thư mục MQL5; script cũng dọn các wrapper Turtle và thư mục
-version cũ đã được loại bỏ khỏi source.
+Include public entry point bằng `<DrawingEngine\DrawingEngine.mqh>`.
+`Scripts/Sync-MT5.ps1` đồng bộ các package root `Include/DataEngine`,
+`Include/DrawingEngine`, `Include/EventEngine`, `Include/TimeframeEngine`,
+module LuxAlgo và indicator/includes vào thư mục MQL5;
+script cũng dọn các wrapper Turtle đã loại bỏ khỏi source.
 
 `Turtle.mq5` giữ callback MT5 và điều phối lượt tính; replay/checkpoint, hiển thị
 trạng thái và bind/map indicator buffers nằm trong các module tương ứng.

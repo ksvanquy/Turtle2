@@ -3,7 +3,7 @@
 
 #include <Turtle\Adapter\IndicatorPresentation.mqh>
 #include <Turtle\Adapter\DrawingRegistry.mqh>
-#include <MT5DrawingEngine\Lifecycle\DrawingLifecycle.mqh>
+#include <DrawingEngine\Lifecycle\DrawingLifecycle.mqh>
 
 bool g_turtleDrawingEnabled = true;
 bool g_turtleDrawingAddLabelsEnabled = true;
