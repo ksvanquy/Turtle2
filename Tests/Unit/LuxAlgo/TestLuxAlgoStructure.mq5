@@ -289,10 +289,15 @@ void OnStart()
       false, 90.0, (datetime)30,
       90.05, (datetime)40, 0.1,
       equalSequence, equalLevels);
+   bool thresholdBoundaryHandled = LuxAlgoRecordEqualPivot(
+      true, 100.0, (datetime)50,
+      100.125, (datetime)60, 0.125,
+      equalSequence, equalLevels);
    Check("TC413_equal_high_low_tolerance_and_direction",
          nearHighRecorded &&
          distantHighHandled &&
          nearLowRecorded &&
+         thresholdBoundaryHandled &&
          ArraySize(equalLevels) == 2 &&
          equalLevels[0].isHigh &&
          !equalLevels[1].isHigh &&

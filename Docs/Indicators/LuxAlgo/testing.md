@@ -20,6 +20,7 @@ MetaEditor/MT5.
 - `TC410`: zone chưa mitigated kéo dài đến nến hiện tại.
 - `TC411`: OB lấy nến cực trị giữa pivot và break.
 - `TC412`: chỉ xóa zone khi giá xuyên hoàn toàn qua vùng.
+- `TC413`: ngưỡng Equal High/Low loại trường hợp chênh lệch đúng bằng tolerance.
 
 Compile thêm `Indicators\LuxAlgo\LuxAlgo.mq5` để kiểm tra indicator entry point.
 Test script tự in kết quả `PASS`/`FAIL`; cần chạy script để xác nhận kết quả.

@@ -28,7 +28,7 @@ bool LuxAlgoRecordEqualPivot(
    SLuxAlgoEqualLevel &levels[])
 {
    if(previousTime <= 0 || currentTime <= previousTime ||
-      MathAbs(currentLevel - previousLevel) > MathMax(0.0, tolerance))
+      MathAbs(currentLevel - previousLevel) >= MathMax(0.0, tolerance))
       return true;
 
    SLuxAlgoEqualLevel level;

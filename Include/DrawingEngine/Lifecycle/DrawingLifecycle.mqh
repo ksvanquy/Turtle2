@@ -143,6 +143,39 @@ bool MT5DrawingLifecycleRemove(
    return true;
 }
 
+bool MT5DrawingLifecycleRemovePrefix(
+   const string prefix,
+   const string keyPrefix)
+{
+   string matchingKeys[];
+   int matchingCount = 0;
+   for(int i = 0; i < MT5DrawingRegistryCount(); i++)
+   {
+      MT5DrawingRecord record;
+      if(!MT5DrawingRegistryGet(i, record))
+         continue;
+      if(StringFind(record.request.key, keyPrefix) != 0)
+         continue;
+      int newSize = matchingCount + 1;
+      if(ArrayResize(matchingKeys, newSize) != newSize)
+      {
+         Print("DrawingLifecycle: unable to allocate matching drawing keys");
+         return false;
+      }
+      matchingKeys[matchingCount++] = record.request.key;
+   }
+
+   bool complete = true;
+   for(int i = 0; i < matchingCount; i++)
+   {
+      if(!MT5DrawingLifecycleRemove(prefix, matchingKeys[i]))
+         complete = false;
+   }
+   if(!complete)
+      MT5DrawingRegistryMarkDirty();
+   return complete;
+}
+
 bool MT5DrawingLifecyclePrune(
    const string prefix,
    datetime oldestTime)

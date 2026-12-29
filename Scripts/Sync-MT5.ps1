@@ -51,6 +51,10 @@ $mappings = @(
         Destination = Join-Path $Mql5Path 'Indicators\MeanReversion'
     },
     @{
+        Source = Join-Path $repoRoot 'Indicators\CRT'
+        Destination = Join-Path $Mql5Path 'Indicators\CRT'
+    },
+    @{
         Source = Join-Path $repoRoot 'Tests'
         Destination = Join-Path $Mql5Path 'Scripts\Turtle2Tests'
     }

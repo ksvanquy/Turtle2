@@ -82,6 +82,13 @@ public:
       return MT5DrawingLifecycleRemove(m_prefix, key);
    }
 
+   bool RemovePrefix(const string keyPrefix)
+   {
+      if(!RequireInitialized())
+         return false;
+      return MT5DrawingLifecycleRemovePrefix(m_prefix, keyPrefix);
+   }
+
    bool Prune(datetime oldestTime)
    {
       if(!RequireInitialized())

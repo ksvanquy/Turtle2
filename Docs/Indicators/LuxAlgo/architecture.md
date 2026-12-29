@@ -7,8 +7,11 @@
   tính.
 - `CLuxAlgoRuntime` điều phối xử lý bar và refresh drawing; indicator không tự
   khởi tạo từng module.
-- Structure/zone state được cập nhật trong vòng xử lý bar; zone drawings được
-  đăng ký một lần sau khi hoàn tất vòng xử lý của mỗi `OnCalculate`.
+- `ProcessBar` chỉ cập nhật structure/zone state, lưu event và đưa yêu cầu vẽ
+  structure vào hàng đợi. Sau vòng tính toán, runtime mới đăng ký event, equal
+  levels và zones với DrawingEngine rồi refresh chart objects.
+- PRESENT chỉ thay thế drawing structure cùng stream, không xóa toàn bộ chart
+  objects; việc chọn và loại FVG/OB được zone renderer quản lý riêng.
 - Tính toán hiện tại dùng timeframe của chart. `TimeframeManager` chỉ tạo
   timeframe context/label, chưa thực hiện tính MTF.
 

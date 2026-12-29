@@ -157,7 +157,9 @@ public:
       if(isInternal ? !showInternal : !showSwing)
          return true;
 
-      if(presentOnly && !m_engine.Clear())
+      if(presentOnly &&
+         !m_engine.RemovePrefix(
+            event.timeframe + "_" + StructureName(event.type) + "_"))
          return false;
 
       string stem = StringFormat(
@@ -202,10 +204,22 @@ public:
       return m_engine.Upsert(label);
    }
 
+   bool RemoveEqualLevels(const string timeframe)
+   {
+      if(!EngineAvailable())
+         return false;
+      bool removedHigh =
+         m_engine.RemovePrefix(timeframe + "_EQH_");
+      bool removedLow =
+         m_engine.RemovePrefix(timeframe + "_EQL_");
+      return removedHigh && removedLow;
+   }
+
    bool SubmitEqualLevel(
       const SLuxAlgoEqualLevel &level,
       const string timeframe,
-      const bool presentOnly)
+      const bool presentOnly,
+      const int equalFontSize)
    {
       if(!EngineAvailable())
          return false;
@@ -244,8 +258,9 @@ public:
       label.text = " " + typeName + " ";
       label.clr = levelColor;
       label.fontName = "Arial";
-      label.fontSize = 8;
+      label.fontSize = MathMax(7, MathMin(12, equalFontSize));
       label.anchor = ANCHOR_CENTER;
+      label.below = !level.isHigh;
       label.back = false;
       return m_engine.Upsert(label);
    }

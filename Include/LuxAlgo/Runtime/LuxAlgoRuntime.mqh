@@ -18,9 +18,13 @@ private:
    CLuxAlgoDrawingAdapter m_drawing;
    SLuxAlgoZone           m_zones[];
    SLuxAlgoEqualLevel     m_equalLevels[];
+   SLuxAlgoStructureEvent m_pendingEvents[];
    string                 m_symbol;
    bool                   m_initialized;
    bool                   m_zoneSummaryLogged;
+   bool                   m_equalDisplayInitialized;
+   bool                   m_equalDisplayEnabled;
+   bool                   m_equalPresentOnly;
    bool                   m_showFvg;
    bool                   m_showOb;
    bool                   m_showSwingOb;
@@ -35,6 +39,9 @@ public:
    {
       m_initialized = false;
       m_zoneSummaryLogged = false;
+      m_equalDisplayInitialized = false;
+      m_equalDisplayEnabled = false;
+      m_equalPresentOnly = false;
       m_showFvg = false;
       m_showOb = false;
       m_showSwingOb = false;
@@ -150,6 +157,7 @@ public:
       LuxAlgoStructureEngineReset(m_state);
       ArrayResize(m_zones, 0);
       ArrayResize(m_equalLevels, 0);
+      ArrayResize(m_pendingEvents, 0);
       m_symbol = "";
       m_initialized = false;
       return false;
@@ -166,8 +174,10 @@ public:
       LuxAlgoStructureEngineReset(m_state);
       ArrayResize(m_zones, 0);
       ArrayResize(m_equalLevels, 0);
+      ArrayResize(m_pendingEvents, 0);
       m_events.Clear();
       m_zoneSummaryLogged = false;
+      m_equalDisplayInitialized = false;
       if(!m_drawing.Clear())
       {
          Print("LuxAlgoRuntime: unable to clear drawings during reset");
@@ -189,12 +199,6 @@ public:
       const double &high[],
       const double &low[],
       const double &close[],
-      const bool showSwing,
-      const bool showInternal,
-      const bool presentOnly,
-      const int swingWidth,
-      const int swingFontSize,
-      const int internalFontSize,
       int &swingBias,
       int &internalBias)
    {
@@ -248,32 +252,79 @@ public:
             return false;
          }
 
-         phaseStart = GetMicrosecondCount();
-         bool eventSubmitted = m_drawing.SubmitEvent(
-               events[eventIndex],
-               showSwing,
-               showInternal,
-               presentOnly,
-               swingWidth,
-               swingFontSize,
-               internalFontSize);
-         m_diagEventDrawingUs += GetMicrosecondCount() - phaseStart;
-         if(!eventSubmitted)
-            Print("LuxAlgoRuntime: unable to register structure event drawing");
+         int pendingSize = ArraySize(m_pendingEvents);
+         if(ArrayResize(m_pendingEvents, pendingSize + 1) != pendingSize + 1)
+         {
+            Print("LuxAlgoRuntime: unable to queue structure event drawing");
+            return false;
+         }
+         m_pendingEvents[pendingSize] = events[eventIndex];
       }
 
       return true;
    }
 
+   bool RefreshEvents(
+      const bool showSwing,
+      const bool showInternal,
+      const bool presentOnly,
+      const int swingWidth,
+      const int swingFontSize,
+      const int internalFontSize)
+   {
+      if(!m_initialized)
+      {
+         Print("LuxAlgoRuntime: cannot refresh events before initialization");
+         return false;
+      }
+
+      for(int i = 0; i < ArraySize(m_pendingEvents); i++)
+      {
+         ulong phaseStart = GetMicrosecondCount();
+         bool submitted = m_drawing.SubmitEvent(
+            m_pendingEvents[i], showSwing, showInternal, presentOnly,
+            swingWidth, swingFontSize, internalFontSize);
+         m_diagEventDrawingUs += GetMicrosecondCount() - phaseStart;
+         if(!submitted)
+         {
+            Print("LuxAlgoRuntime: unable to register structure event drawing");
+            return false;
+         }
+      }
+      if(ArrayResize(m_pendingEvents, 0) != 0)
+      {
+         Print("LuxAlgoRuntime: unable to clear pending structure drawings");
+         return false;
+      }
+      return true;
+   }
+
    bool RefreshEqualLevels(
       const bool showEqualHighLows,
-      const bool presentOnly)
+      const bool presentOnly,
+      const int equalFontSize)
    {
       if(!m_initialized)
       {
          Print("LuxAlgoRuntime: cannot refresh equal levels before initialization");
          return false;
       }
+      string timeframe = m_state.context.label;
+      bool displayModeChanged =
+         m_equalDisplayInitialized &&
+         m_equalDisplayEnabled &&
+         showEqualHighLows &&
+         m_equalPresentOnly != presentOnly;
+      bool displayDisabled =
+         m_equalDisplayInitialized &&
+         m_equalDisplayEnabled &&
+         !showEqualHighLows;
+      if((displayModeChanged || displayDisabled) &&
+         !m_drawing.RemoveEqualLevels(timeframe))
+         return false;
+      m_equalDisplayInitialized = true;
+      m_equalDisplayEnabled = showEqualHighLows;
+      m_equalPresentOnly = presentOnly;
       if(!showEqualHighLows)
          return true;
 
@@ -291,12 +342,12 @@ public:
          if(latestHigh >= 0 &&
             !m_drawing.SubmitEqualLevel(
                m_equalLevels[latestHigh],
-               m_state.context.label, true))
+               m_state.context.label, true, equalFontSize))
             return false;
          if(latestLow >= 0 &&
             !m_drawing.SubmitEqualLevel(
                m_equalLevels[latestLow],
-               m_state.context.label, true))
+               m_state.context.label, true, equalFontSize))
             return false;
          return true;
       }
@@ -304,7 +355,7 @@ public:
       for(int i = 0; i < ArraySize(m_equalLevels); i++)
       {
          if(!m_drawing.SubmitEqualLevel(
-               m_equalLevels[i], m_state.context.label, false))
+               m_equalLevels[i], m_state.context.label, false, equalFontSize))
             return false;
       }
       return true;
@@ -403,6 +454,7 @@ public:
       LuxAlgoStructureEngineReset(m_state);
       ArrayResize(m_zones, 0);
       ArrayResize(m_equalLevels, 0);
+      ArrayResize(m_pendingEvents, 0);
       m_symbol = "";
       m_initialized = false;
       return drawingsCleared;

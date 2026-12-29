@@ -24,24 +24,27 @@ input bool InpShowSwing        = true;  // Show Swing BOS / CHoCH
 input bool InpShowInternal     = false; // Show Internal BOS / CHoCH
 input bool InpShowEqualHighLows = true; // Show Equal Highs / Lows
 input int  InpEqualPivotLength  = 3;    // Equal Pivot Confirmation (bars)
-input double InpEqualTolerancePoints = 10.0; // Equal Level Tolerance (points)
-input bool InpShowFvg          = true;  // Show Fair Value Gaps
-input bool InpShowOb           = true;  // Show Order Blocks
-input bool InpShowSwingOb      = true;  // Show Swing Order Blocks
+input double InpEqualThresholdAtr = 0.1; // Equal Level Threshold (ATR 200 multiple)
+input int  InpEqualFontSize     = 8;    // Equal High/Low Label Font Size
+input bool InpShowFvg          = false;  // Show Fair Value Gaps
+input bool InpShowOb           = false;  // Show Order Blocks
+input bool InpShowSwingOb      = false;  // Show Swing Order Blocks
 input int  InpInternalObCount  = 5;     // Maximum Internal Order Blocks
 input int  InpSwingObCount     = 5;     // Maximum Swing Order Blocks
-input int  InpFvgExtendBars    = 1;     // FVG Extension (bars)
+input int  InpFvgExtendBars    = 20;     // FVG Extension (bars)
 input int  InpSwingWidth       = 1;     // Swing Line Width (1-3)
 input int  InpSwingFontSize    = 8;     // Swing BOS / CHoCH Font Size
 input int  InpInternalFontSize = 7;     // Internal BOS / CHoCH Font Size
-input ENUM_MARKET_STRUCTURE_DISPLAY_MODE InpDisplayMode = PRESENT; // HISTORICAL / PRESENT
+input ENUM_MARKET_STRUCTURE_DISPLAY_MODE InpDisplayMode = HISTORICAL; // HISTORICAL / PRESENT
 
 double SwingBiasBuffer[];
 double InternalBiasBuffer[];
 
 CLuxAlgoRuntime g_luxAlgoRuntime;
+int g_luxAlgoEqualAtrHandle = INVALID_HANDLE;
 uint g_luxAlgoLastDiagnosticsTick = 0;
 bool g_luxAlgoWaitingForBarsLogged = false;
+bool g_luxAlgoWaitingForAtrLogged = false;
 
 int OnInit()
 {
@@ -54,6 +57,17 @@ int OnInit()
    if(!g_luxAlgoRuntime.Initialize(
          _Symbol, (ENUM_TIMEFRAMES)_Period, "SMC_"))
       return INIT_FAILED;
+   ResetLastError();
+   g_luxAlgoEqualAtrHandle = iATR(
+      _Symbol, (ENUM_TIMEFRAMES)_Period, 200);
+   if(g_luxAlgoEqualAtrHandle == INVALID_HANDLE)
+   {
+      PrintFormat(
+         "LuxAlgo: unable to create Equal High/Low ATR handle (error %d)",
+         GetLastError());
+      g_luxAlgoRuntime.Deinitialize();
+      return INIT_FAILED;
+   }
    return INIT_SUCCEEDED;
 }
 
@@ -62,6 +76,11 @@ void OnDeinit(const int reason)
    PrintFormat(
       "LuxAlgoDiagnostics: deinit symbol=%s timeframe=%s chartId=%I64d reason=%d",
       _Symbol, EnumToString((ENUM_TIMEFRAMES)_Period), ChartID(), reason);
+   if(g_luxAlgoEqualAtrHandle != INVALID_HANDLE)
+   {
+      IndicatorRelease(g_luxAlgoEqualAtrHandle);
+      g_luxAlgoEqualAtrHandle = INVALID_HANDLE;
+   }
    if(!g_luxAlgoRuntime.Deinitialize())
       Print("LuxAlgo: runtime deinitialization failed");
 }
@@ -87,8 +106,10 @@ int OnCalculate(const int rates_total,
    bool seriesSynchronized = seriesInfoRead && synchronizedValue != 0;
 
    int need = MathMax(
-      MathMax(InpSwingLength, InpInternalLength),
-      InpEqualPivotLength) + 3;
+      MathMax(
+         MathMax(InpSwingLength, InpInternalLength),
+         InpEqualPivotLength),
+      200) + 3;
    if(rates_total <= need)
    {
       if(!g_luxAlgoWaitingForBarsLogged)
@@ -145,6 +166,30 @@ int OnCalculate(const int rates_total,
          startIndex = 0;
    }
 
+   double equalAtr[];
+   int atrCount = startIndex + 1;
+   if(ArrayResize(equalAtr, atrCount) != atrCount)
+   {
+      Print("LuxAlgo: unable to allocate Equal High/Low ATR buffer");
+      return 0;
+   }
+   ArraySetAsSeries(equalAtr, true);
+   ResetLastError();
+   int atrCopied = CopyBuffer(
+      g_luxAlgoEqualAtrHandle, 0, 0, atrCount, equalAtr);
+   if(atrCopied != atrCount)
+   {
+      if(!g_luxAlgoWaitingForAtrLogged)
+      {
+         PrintFormat(
+            "LuxAlgo: Equal High/Low ATR data unavailable copied=%d required=%d error=%d",
+            atrCopied, atrCount, GetLastError());
+         g_luxAlgoWaitingForAtrLogged = true;
+      }
+      return 0;
+   }
+   g_luxAlgoWaitingForAtrLogged = false;
+
    g_luxAlgoRuntime.ResetDiagnostics();
    uint lastProgressLogTick = GetTickCount();
    int barsProcessed = 0;
@@ -157,12 +202,10 @@ int OnCalculate(const int rates_total,
             index, rates_total,
             InpSwingLength, InpInternalLength,
             InpEqualPivotLength,
-            MathMax(0.0, InpEqualTolerancePoints) * _Point,
+            MathMax(0.0, MathMin(0.5, InpEqualThresholdAtr)) *
+               equalAtr[index],
             InpFvgExtendBars,
             time, high, low, close,
-            InpShowSwing, InpShowInternal,
-            presentOnly,
-            InpSwingWidth, InpSwingFontSize, InpInternalFontSize,
             swingBias, internalBias))
       {
          g_luxAlgoRuntime.LogDiagnostics(
@@ -195,8 +238,13 @@ int OnCalculate(const int rates_total,
    }
 
    ulong calculationUs = GetMicrosecondCount() - calculationStarted;
+   bool eventsSubmitted = g_luxAlgoRuntime.RefreshEvents(
+      InpShowSwing, InpShowInternal, presentOnly,
+      InpSwingWidth, InpSwingFontSize, InpInternalFontSize);
+   if(!eventsSubmitted)
+      Print("MarketStructure: unable to register structure drawings");
    if(!g_luxAlgoRuntime.RefreshEqualLevels(
-         InpShowEqualHighLows, presentOnly))
+         InpShowEqualHighLows, presentOnly, InpEqualFontSize))
       Print("MarketStructure: unable to register equal-high/low drawings");
    bool zonesSubmitted = g_luxAlgoRuntime.RefreshZones(
       InpShowFvg, InpShowOb, InpShowSwingOb, presentOnly,
