@@ -12,6 +12,8 @@
 ## Presentation và lifecycle
 
 - `InpShowBands` bật/tắt bands; tín hiệu buy/sell dùng indicator buffers.
+- Marker buy/sell dùng tam giác Unicode tô màu đặc để phân biệt với mũi tên
+  của Turtle; buffers tín hiệu vẫn được giữ làm dữ liệu indicator.
 - `InpShowTradeLevels` bật/tắt các native chart objects cho Entry, SL và TP.
 - `Comment` hiển thị trạng thái, số trade, win rate, profit factor, Net R và
   Max DD.

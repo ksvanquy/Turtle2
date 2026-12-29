@@ -19,13 +19,11 @@
 #property indicator_type3   DRAW_LINE
 #property indicator_color3  clrMediumSeaGreen
 #property indicator_label4  "Buy"
-#property indicator_type4   DRAW_ARROW
+#property indicator_type4   DRAW_NONE
 #property indicator_color4  clrLime
-#property indicator_width4  2
 #property indicator_label5  "Sell"
-#property indicator_type5   DRAW_ARROW
+#property indicator_type5   DRAW_NONE
 #property indicator_color5  clrRed
-#property indicator_width5  2
 
 input group "Mean Reversion"
 input int    InpPeriod     = 50;    // Chu ky SMA va do lech chuan
@@ -55,8 +53,6 @@ int OnInit()
    SetIndexBuffer(2, bDn,   INDICATOR_DATA);
    SetIndexBuffer(3, bBuy,  INDICATOR_DATA);
    SetIndexBuffer(4, bSell, INDICATOR_DATA);
-   PlotIndexSetInteger(3, PLOT_ARROW, 233);
-   PlotIndexSetInteger(4, PLOT_ARROW, 234);
    for(int p = 0; p < 5; p++)
       PlotIndexSetDouble(p, PLOT_EMPTY_VALUE, EMPTY_VALUE);
    for(int p = 0; p <= 2; p++)
@@ -85,6 +81,45 @@ void DrawLevel(const string tag, const datetime t1, const datetime t2,
    ObjectSetInteger(0, name, OBJPROP_STYLE, STYLE_DASH);
    ObjectSetInteger(0, name, OBJPROP_RAY_RIGHT, false);
    ObjectSetString(0, name, OBJPROP_TEXT, tag);
+}
+
+bool DrawSignalMarker(const string name, const datetime t,
+                      const double price, const ushort symbol,
+                      const color clr)
+{
+   string objectName = PFX + name;
+   if(!ObjectCreate(0, objectName, OBJ_TEXT, 0, t, price))
+   {
+      PrintFormat("MeanReversion: unable to create marker %s (error %d)",
+                  objectName, GetLastError());
+      return false;
+   }
+
+   bool configured = ObjectSetString(
+      0, objectName, OBJPROP_TEXT, ShortToString(symbol));
+   configured = ObjectSetString(
+      0, objectName, OBJPROP_FONT, "Arial") && configured;
+   configured = ObjectSetInteger(
+      0, objectName, OBJPROP_FONTSIZE, 12) && configured;
+   configured = ObjectSetInteger(
+      0, objectName, OBJPROP_COLOR, clr) && configured;
+   configured = ObjectSetInteger(
+      0, objectName, OBJPROP_ANCHOR, ANCHOR_CENTER) && configured;
+   configured = ObjectSetInteger(
+      0, objectName, OBJPROP_SELECTABLE, false) && configured;
+   configured = ObjectSetInteger(
+      0, objectName, OBJPROP_HIDDEN, true) && configured;
+
+   if(!configured)
+   {
+      int error = GetLastError();
+      ObjectDelete(0, objectName);
+      PrintFormat("MeanReversion: unable to configure marker %s (error %d)",
+                  objectName, error);
+      return false;
+   }
+
+   return true;
 }
 
 int OnCalculate(const int rates_total, const int prev_calculated,
@@ -203,6 +238,18 @@ int OnCalculate(const int rates_total, const int prev_calculated,
    }
 
    ObjectsDeleteAll(0, PFX);
+   for(int i = start; i < rates_total - 1; i++)
+   {
+      if(bBuy[i] != EMPTY_VALUE)
+         DrawSignalMarker(
+            "BUY_" + IntegerToString(i),
+            time[i], bBuy[i], (ushort)0x25B2, clrLime);
+      if(bSell[i] != EMPTY_VALUE)
+         DrawSignalMarker(
+            "SELL_" + IntegerToString(i),
+            time[i], bSell[i], (ushort)0x25BC, clrRed);
+   }
+
    if(InpShowTradeLevels && dir != 0)
    {
       datetime t1 = time[entryBar];

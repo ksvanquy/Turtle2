@@ -15,6 +15,8 @@ không xác nhận kết quả mô phỏng.
    bar chạm cả stop/target được xử lý theo ưu tiên stop.
 5. Kiểm tra thoát theo `InpMaxBars`, spread cho LONG/SHORT, plots tùy chọn và
    việc xóa chart objects khi indicator bị gỡ.
+6. Xác nhận tín hiệu buy/sell là tam giác tô màu đặc, không còn phần shading
+   của glyph Wingdings.
 
 Đây là checklist thủ công, không phải test tự động đã chạy. Khi thêm test tự
 động, đặt cùng test trong `Tests\Unit\MeanReversion` và cập nhật tài liệu này.
