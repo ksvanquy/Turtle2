@@ -16,13 +16,100 @@ private:
    SLuxAlgoTimeframeState m_state;
    CLuxAlgoEvents         m_events;
    CLuxAlgoDrawingAdapter m_drawing;
+   SLuxAlgoZone           m_zones[];
+   SLuxAlgoEqualLevel     m_equalLevels[];
    string                 m_symbol;
    bool                   m_initialized;
+   bool                   m_zoneSummaryLogged;
+   bool                   m_showFvg;
+   bool                   m_showOb;
+   bool                   m_showSwingOb;
+   ulong                  m_diagStructureUs;
+   ulong                  m_diagEventRecordUs;
+   ulong                  m_diagEventDrawingUs;
+   ulong                  m_diagZoneDrawingUs;
+   int                    m_diagBarsProcessed;
 
 public:
    CLuxAlgoRuntime()
    {
       m_initialized = false;
+      m_zoneSummaryLogged = false;
+      m_showFvg = false;
+      m_showOb = false;
+      m_showSwingOb = false;
+      ResetDiagnostics();
+   }
+
+   void ResetDiagnostics()
+   {
+      m_diagStructureUs = 0;
+      m_diagEventRecordUs = 0;
+      m_diagEventDrawingUs = 0;
+      m_diagZoneDrawingUs = 0;
+      m_diagBarsProcessed = 0;
+   }
+
+   void LogDiagnostics(
+      const int ratesTotal,
+      const int prevCalculated,
+      const int startIndex,
+      const bool seriesInfoRead,
+      const bool seriesSynchronized,
+      const int seriesInfoError,
+      const ulong calculationUs,
+      const ulong refreshUs,
+      const bool zonesSubmitted,
+      const bool refreshSucceeded)
+   {
+      PrintFormat(
+         "LuxAlgoDiagnostics: symbol=%s timeframe=%s chartId=%I64d syncRead=%d synchronized=%d syncError=%d rates=%d prev=%d start=%d processed=%d calculationMs=%.3f structureMs=%.3f eventRecordMs=%.3f eventDrawingMs=%.3f zoneDrawingMs=%.3f refreshMs=%.3f zoneDrawOk=%d refreshOk=%d events=%d zones=%d objects=%d",
+         m_symbol,
+         m_state.context.label,
+         ChartID(),
+         seriesInfoRead,
+         seriesSynchronized,
+         seriesInfoError,
+         ratesTotal,
+         prevCalculated,
+         startIndex,
+         m_diagBarsProcessed,
+         (double)calculationUs / 1000.0,
+         (double)m_diagStructureUs / 1000.0,
+         (double)m_diagEventRecordUs / 1000.0,
+         (double)m_diagEventDrawingUs / 1000.0,
+         (double)m_diagZoneDrawingUs / 1000.0,
+         (double)refreshUs / 1000.0,
+         zonesSubmitted,
+         refreshSucceeded,
+         m_events.Count(),
+         ArraySize(m_zones),
+         m_drawingEngine.CreatedObjectCount());
+   }
+
+   void LogCalculationComplete(
+      const int ratesTotal,
+      const int prevCalculated,
+      const int startIndex,
+      const ulong calculationUs,
+      const bool zonesSubmitted)
+   {
+      PrintFormat(
+         "LuxAlgoDiagnostics: calculation-complete symbol=%s timeframe=%s rates=%d prev=%d start=%d processed=%d calculationMs=%.3f structureMs=%.3f eventRecordMs=%.3f eventDrawingMs=%.3f zoneDrawingMs=%.3f zoneDrawOk=%d events=%d zones=%d",
+         m_symbol,
+         m_state.context.label,
+         ratesTotal,
+         prevCalculated,
+         startIndex,
+         m_diagBarsProcessed,
+         (double)calculationUs / 1000.0,
+         (double)m_diagStructureUs / 1000.0,
+         (double)m_diagEventRecordUs / 1000.0,
+         (double)m_diagEventDrawingUs / 1000.0,
+         (double)m_diagZoneDrawingUs / 1000.0,
+         zonesSubmitted,
+         m_events.Count(),
+         ArraySize(m_zones));
    }
 
    bool Initialize(
@@ -61,6 +148,8 @@ public:
          Print("LuxAlgoRuntime: unable to clean up after initialization failure");
       m_events.Clear();
       LuxAlgoStructureEngineReset(m_state);
+      ArrayResize(m_zones, 0);
+      ArrayResize(m_equalLevels, 0);
       m_symbol = "";
       m_initialized = false;
       return false;
@@ -75,7 +164,10 @@ public:
       }
 
       LuxAlgoStructureEngineReset(m_state);
+      ArrayResize(m_zones, 0);
+      ArrayResize(m_equalLevels, 0);
       m_events.Clear();
+      m_zoneSummaryLogged = false;
       if(!m_drawing.Clear())
       {
          Print("LuxAlgoRuntime: unable to clear drawings during reset");
@@ -90,6 +182,9 @@ public:
       const int ratesTotal,
       const int swingLength,
       const int internalLength,
+      const int equalPivotLength,
+      const double equalTolerance,
+      const int fvgExtendBars,
       const datetime &time[],
       const double &high[],
       const double &low[],
@@ -108,43 +203,139 @@ public:
          Print("LuxAlgoRuntime: cannot process bars before initialization");
          return false;
       }
+      m_diagBarsProcessed++;
 
       SLuxAlgoStructureEvent events[];
-      if(!LuxAlgoStructureEngineStep(
+      SLuxAlgoEqualLevel equalLevels[];
+      SLuxAlgoZone newZones[];
+      ulong phaseStart = GetMicrosecondCount();
+      bool structureSucceeded = LuxAlgoStructureEngineStep(
             m_state, index, ratesTotal,
             swingLength, internalLength,
+            equalPivotLength, equalTolerance, fvgExtendBars,
             time, high, low, close,
-            swingBias, internalBias, events))
+            swingBias, internalBias, events,
+            equalLevels, m_zones, newZones);
+      m_diagStructureUs += GetMicrosecondCount() - phaseStart;
+      if(!structureSucceeded)
       {
          Print("LuxAlgoRuntime: structure engine failed");
          return false;
       }
 
+      for(int equalIndex = 0;
+          equalIndex < ArraySize(equalLevels);
+          equalIndex++)
+      {
+         if(!LuxAlgoAppendEqualLevel(
+               equalLevels[equalIndex], m_equalLevels))
+            return false;
+      }
+
       for(int eventIndex = 0; eventIndex < ArraySize(events); eventIndex++)
       {
          SEvent recordedEvent;
-         if(!m_events.Record(
+         phaseStart = GetMicrosecondCount();
+         bool eventRecorded = m_events.Record(
                events[eventIndex],
                m_symbol,
                m_state.context.timeframe,
-               recordedEvent))
+               recordedEvent);
+         m_diagEventRecordUs += GetMicrosecondCount() - phaseStart;
+         if(!eventRecorded)
          {
             Print("LuxAlgoRuntime: unable to record structure event");
             return false;
          }
 
-         if(!m_drawing.SubmitEvent(
+         phaseStart = GetMicrosecondCount();
+         bool eventSubmitted = m_drawing.SubmitEvent(
                events[eventIndex],
                showSwing,
                showInternal,
                presentOnly,
                swingWidth,
                swingFontSize,
-               internalFontSize))
+               internalFontSize);
+         m_diagEventDrawingUs += GetMicrosecondCount() - phaseStart;
+         if(!eventSubmitted)
             Print("LuxAlgoRuntime: unable to register structure event drawing");
       }
 
       return true;
+   }
+
+   bool RefreshEqualLevels(
+      const bool showEqualHighLows,
+      const bool presentOnly)
+   {
+      if(!m_initialized)
+      {
+         Print("LuxAlgoRuntime: cannot refresh equal levels before initialization");
+         return false;
+      }
+      if(!showEqualHighLows)
+         return true;
+
+      if(presentOnly)
+      {
+         int latestHigh = -1;
+         int latestLow = -1;
+         for(int i = 0; i < ArraySize(m_equalLevels); i++)
+         {
+            if(m_equalLevels[i].isHigh)
+               latestHigh = i;
+            else
+               latestLow = i;
+         }
+         if(latestHigh >= 0 &&
+            !m_drawing.SubmitEqualLevel(
+               m_equalLevels[latestHigh],
+               m_state.context.label, true))
+            return false;
+         if(latestLow >= 0 &&
+            !m_drawing.SubmitEqualLevel(
+               m_equalLevels[latestLow],
+               m_state.context.label, true))
+            return false;
+         return true;
+      }
+
+      for(int i = 0; i < ArraySize(m_equalLevels); i++)
+      {
+         if(!m_drawing.SubmitEqualLevel(
+               m_equalLevels[i], m_state.context.label, false))
+            return false;
+      }
+      return true;
+   }
+
+   bool RefreshZones(
+      const bool showFvg,
+      const bool showOb,
+      const bool showSwingOb,
+      const bool presentOnly,
+      const int internalObCount,
+      const int swingObCount)
+   {
+      if(!m_initialized)
+      {
+         Print("LuxAlgoRuntime: cannot refresh zones before initialization");
+         return false;
+      }
+
+      m_showFvg = showFvg;
+      m_showOb = showOb;
+      m_showSwingOb = showSwingOb;
+      ulong phaseStart = GetMicrosecondCount();
+      bool zonesSubmitted = m_drawing.SubmitZones(
+            m_zones, m_symbol, m_state.context.timeframe,
+            showFvg, showOb, showSwingOb, presentOnly,
+            internalObCount, swingObCount);
+      m_diagZoneDrawingUs += GetMicrosecondCount() - phaseStart;
+      if(!zonesSubmitted)
+         Print("LuxAlgoRuntime: unable to register LuxAlgo zone drawings");
+      return zonesSubmitted;
    }
 
    bool RefreshDrawing(
@@ -157,10 +348,43 @@ public:
          return false;
       }
 
+      bool redraw = m_drawingEngine.IsDirty();
       if(!m_drawing.Refresh(defaultFontSize, labelGapPx))
       {
          Print("LuxAlgoRuntime: unable to refresh drawing engine");
          return false;
+      }
+      if(redraw)
+         ChartRedraw(0);
+
+      if(!m_zoneSummaryLogged)
+      {
+         int activeFvg = 0;
+         int activeInternalOb = 0;
+         int activeSwingOb = 0;
+         for(int i = 0; i < ArraySize(m_zones); i++)
+         {
+            if(m_zones[i].mitigated)
+               continue;
+            if(m_zones[i].kind == LUXALGO_ZONE_FVG)
+               activeFvg++;
+            else if(m_zones[i].structureType ==
+                    LUXALGO_STRUCTURE_INTERNAL)
+               activeInternalOb++;
+            else
+               activeSwingOb++;
+         }
+         PrintFormat(
+            "LuxAlgoRuntime: drawing summary showFVG=%d showOB=%d showSwingOB=%d events=%d activeFVG=%d activeInternalOB=%d activeSwingOB=%d createdObjects=%d",
+            m_showFvg,
+            m_showOb,
+            m_showSwingOb,
+            m_events.Count(),
+            activeFvg,
+            activeInternalOb,
+            activeSwingOb,
+            m_drawingEngine.CreatedObjectCount());
+         m_zoneSummaryLogged = true;
       }
 
       return true;
@@ -177,6 +401,8 @@ public:
 
       m_events.Clear();
       LuxAlgoStructureEngineReset(m_state);
+      ArrayResize(m_zones, 0);
+      ArrayResize(m_equalLevels, 0);
       m_symbol = "";
       m_initialized = false;
       return drawingsCleared;

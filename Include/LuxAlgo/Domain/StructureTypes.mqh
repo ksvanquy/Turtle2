@@ -13,6 +13,18 @@ enum ENUM_LUXALGO_STRUCTURE_TAG
    LUXALGO_TAG_CHOCH
 };
 
+enum ENUM_LUXALGO_ZONE_KIND
+{
+   LUXALGO_ZONE_FVG = 0,
+   LUXALGO_ZONE_OB
+};
+
+enum ENUM_LUXALGO_ZONE_DIRECTION
+{
+   LUXALGO_ZONE_BEARISH = -1,
+   LUXALGO_ZONE_BULLISH = 1
+};
+
 struct SLuxAlgoPivot
 {
    double currentLevel;
@@ -41,7 +53,24 @@ struct SLuxAlgoEngineState
 {
    SLuxAlgoStream swing;
    SLuxAlgoStream internal;
+   SLuxAlgoStream equal;
    int eventSequence;
+   int zoneSequence;
+   int equalSequence;
+};
+
+struct SLuxAlgoZone
+{
+   int id;
+   ENUM_LUXALGO_ZONE_KIND kind;
+   ENUM_LUXALGO_ZONE_DIRECTION direction;
+   double top;
+   double bottom;
+   datetime startTime;
+   datetime endTime;
+   datetime formationTime;
+   ENUM_LUXALGO_STRUCTURE_KIND structureType;
+   bool mitigated;
 };
 
 struct SLuxAlgoTimeframeState
@@ -69,6 +98,15 @@ struct SLuxAlgoStructureEvent
    double level;
    datetime pivotTime;
    datetime breakTime;
+};
+
+struct SLuxAlgoEqualLevel
+{
+   int id;
+   bool isHigh;
+   double level;
+   datetime olderPivotTime;
+   datetime newerPivotTime;
 };
 
 struct SLuxAlgoEventFilter

@@ -15,6 +15,11 @@ MetaEditor/MT5.
 - `TC405`: vòng đời shared event.
 - `TC406`: EventEngine nhận source/type tổng quát.
 - `TC407`: reset structure state nhưng bảo toàn timeframe context.
+- `TC408`: phát hiện bullish FVG và khoảng kéo dài theo số nến.
+- `TC409`: zone chưa bị mitigation trước thời điểm zone hình thành.
+- `TC410`: zone chưa mitigated kéo dài đến nến hiện tại.
+- `TC411`: OB lấy nến cực trị giữa pivot và break.
+- `TC412`: chỉ xóa zone khi giá xuyên hoàn toàn qua vùng.
 
 Compile thêm `Indicators\LuxAlgo\LuxAlgo.mq5` để kiểm tra indicator entry point.
 Test script tự in kết quả `PASS`/`FAIL`; cần chạy script để xác nhận kết quả.

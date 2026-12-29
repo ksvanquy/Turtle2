@@ -2,6 +2,7 @@
 #property strict
 
 #include <LuxAlgo\Structure\StructureEngine.mqh>
+#include <LuxAlgo\Structure\ZoneDetector.mqh>
 #include <LuxAlgo\Adapter\TimeframeManager.mqh>
 #include <LuxAlgo\Events\Events.mqh>
 
@@ -189,6 +190,116 @@ void OnStart()
          genericMatchCount == 1 &&
          genericMatches[0].identity.source == "MEAN_REVERSION" &&
          genericMatches[0].type == "ENTRY");
+
+   datetime zoneTime[3];
+   double zoneHigh[3], zoneLow[3];
+   zoneTime[0] = (datetime)30;
+   zoneTime[1] = (datetime)20;
+   zoneTime[2] = (datetime)10;
+   zoneHigh[0] = 13.0;
+   zoneHigh[1] = 10.0;
+   zoneHigh[2] = 10.0;
+   zoneLow[0] = 12.0;
+   zoneLow[1] = 8.0;
+   zoneLow[2] = 6.0;
+   SLuxAlgoZone zoneBatch[];
+   int zoneSequence = 0;
+   bool fvgDetected = LuxAlgoDetectFvg(
+      0, 3, 1, 10, zoneTime, zoneHigh, zoneLow,
+      zoneSequence, zoneBatch);
+   Check("TC408_fvg_detection_and_projection",
+         fvgDetected &&
+         ArraySize(zoneBatch) == 1 &&
+         zoneBatch[0].kind == LUXALGO_ZONE_FVG &&
+         zoneBatch[0].direction == LUXALGO_ZONE_BULLISH &&
+         zoneBatch[0].bottom == 10.0 &&
+         zoneBatch[0].top == 12.0 &&
+         zoneBatch[0].formationTime == zoneTime[0] &&
+         zoneBatch[0].endTime == zoneTime[0] + 10);
+
+   SLuxAlgoStructureEvent orderBlockBreak;
+   ZeroMemory(orderBlockBreak);
+   orderBlockBreak.type = LUXALGO_STRUCTURE_SWING;
+   orderBlockBreak.bias = 1;
+   orderBlockBreak.pivotTime = zoneTime[2];
+   orderBlockBreak.breakTime = zoneTime[0];
+   SLuxAlgoZone orderBlock;
+   bool orderBlockDetected = LuxAlgoCreateOrderBlock(
+      orderBlockBreak, 0, 3, zoneTime, zoneHigh, zoneLow,
+      zoneSequence, orderBlock);
+   Check("TC411_ob_uses_extreme_candle_between_pivot_and_break",
+         orderBlockDetected &&
+         orderBlock.kind == LUXALGO_ZONE_OB &&
+         orderBlock.direction == LUXALGO_ZONE_BULLISH &&
+         orderBlock.structureType == LUXALGO_STRUCTURE_SWING &&
+         orderBlock.bottom == 6.0 &&
+         orderBlock.top == 10.0 &&
+         orderBlock.startTime == zoneTime[2] &&
+         orderBlock.formationTime == zoneTime[0]);
+
+   SLuxAlgoZone zoneBatchForMitigation[];
+   LuxAlgoAppendZoneUnique(zoneBatch[0], zoneBatchForMitigation);
+   LuxAlgoUpdateZoneMitigation(
+      zoneBatchForMitigation, 0, zoneTime,
+      zoneHigh, zoneLow);
+   Check("TC409_zone_mitigation_starts_after_formation",
+         ArraySize(zoneBatchForMitigation) == 1 &&
+         !zoneBatchForMitigation[0].mitigated);
+
+   datetime mitigationTime[3];
+   double mitigationHigh[3], mitigationLow[3];
+   mitigationTime[0] = (datetime)40;
+   mitigationTime[1] = (datetime)20;
+   mitigationTime[2] = (datetime)10;
+   mitigationHigh[0] = 13.0;
+   mitigationHigh[1] = 10.0;
+   mitigationHigh[2] = 10.0;
+   mitigationLow[0] = 10.0;
+   mitigationLow[1] = 8.0;
+   mitigationLow[2] = 6.0;
+   LuxAlgoUpdateZoneMitigation(
+      zoneBatchForMitigation, 0, mitigationTime,
+      mitigationHigh, mitigationLow);
+   bool touchPreservesZone = !zoneBatchForMitigation[0].mitigated;
+   mitigationLow[0] = 9.0;
+   LuxAlgoUpdateZoneMitigation(
+      zoneBatchForMitigation, 0, mitigationTime,
+      mitigationHigh, mitigationLow);
+   Check("TC412_zone_requires_full_mitigation",
+         touchPreservesZone && zoneBatchForMitigation[0].mitigated);
+
+   SLuxAlgoZone orderBlockZones[];
+   LuxAlgoAppendZone(orderBlock, orderBlockZones);
+   LuxAlgoExtendZones(orderBlockZones, (datetime)40);
+   Check("TC410_zone_extends_to_current_bar",
+         orderBlockZones[0].endTime == (datetime)40 &&
+         orderBlockZones[0].formationTime == zoneTime[0]);
+
+   SLuxAlgoEqualLevel equalLevels[];
+   int equalSequence = 0;
+   bool nearHighRecorded = LuxAlgoRecordEqualPivot(
+      true, 100.0, (datetime)10,
+      100.05, (datetime)20, 0.1,
+      equalSequence, equalLevels);
+   bool distantHighHandled = LuxAlgoRecordEqualPivot(
+      true, 100.0, (datetime)20,
+      100.2, (datetime)30, 0.1,
+      equalSequence, equalLevels);
+   bool nearLowRecorded = LuxAlgoRecordEqualPivot(
+      false, 90.0, (datetime)30,
+      90.05, (datetime)40, 0.1,
+      equalSequence, equalLevels);
+   Check("TC413_equal_high_low_tolerance_and_direction",
+         nearHighRecorded &&
+         distantHighHandled &&
+         nearLowRecorded &&
+         ArraySize(equalLevels) == 2 &&
+         equalLevels[0].isHigh &&
+         !equalLevels[1].isHigh &&
+         equalLevels[0].olderPivotTime == (datetime)10 &&
+         equalLevels[0].newerPivotTime == (datetime)20 &&
+         MathAbs(equalLevels[0].level - 100.025) < 0.0000001 &&
+         equalSequence == 2);
 
    PrintFormat("TestLuxAlgoStructure: %d passed, %d failed",
                g_passed, g_failed);

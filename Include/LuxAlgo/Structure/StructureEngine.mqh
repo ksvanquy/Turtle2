@@ -2,8 +2,10 @@
 #define LUXALGO_STRUCTURE_ENGINE_MQH
 
 #include <LuxAlgo\Structure\PivotDetector.mqh>
+#include <LuxAlgo\Structure\EqualLevelDetector.mqh>
 #include <LuxAlgo\Structure\BreakDetector.mqh>
 #include <LuxAlgo\Structure\TrendClassifier.mqh>
+#include <LuxAlgo\Structure\ZoneDetector.mqh>
 #include <LuxAlgo\Events\EventRecorder.mqh>
 
 void LuxAlgoStructureEngineReset(
@@ -77,18 +79,49 @@ bool LuxAlgoStructureEngineStep(
    int ratesTotal,
    int swingLength,
    int internalLength,
+   int equalPivotLength,
+   double equalTolerance,
+   int fvgExtendBars,
    const datetime &time[],
    const double &high[],
    const double &low[],
    const double &close[],
    int &swingBias,
    int &internalBias,
-   SLuxAlgoStructureEvent &events[])
+   SLuxAlgoStructureEvent &events[],
+   SLuxAlgoEqualLevel &equalLevels[],
+   SLuxAlgoZone &zones[],
+   SLuxAlgoZone &newZones[])
 {
    if(ArrayResize(events, 0) != 0)
    {
       Print("LuxAlgoStructureEngine: unable to clear event batch");
       return false;
+   }
+   if(ArrayResize(newZones, 0) != 0)
+   {
+      Print("LuxAlgoStructureEngine: unable to clear zone batch");
+      return false;
+   }
+   if(ArrayResize(equalLevels, 0) != 0)
+   {
+      Print("LuxAlgoStructureEngine: unable to clear equal-level batch");
+      return false;
+   }
+
+   LuxAlgoUpdateZoneMitigation(zones, index, time, high, low);
+   LuxAlgoExtendZones(zones, time[0]);
+   if(!LuxAlgoDetectFvg(
+         index, ratesTotal, fvgExtendBars,
+         PeriodSeconds(state.context.timeframe),
+         time, high, low,
+         state.structure.zoneSequence, newZones))
+      return false;
+
+   for(int i = 0; i < ArraySize(newZones); i++)
+   {
+      if(!LuxAlgoAppendZoneUnique(newZones[i], zones))
+         return false;
    }
 
    LuxAlgoStepPivot(
@@ -97,6 +130,11 @@ bool LuxAlgoStructureEngineStep(
    LuxAlgoStepPivot(
       state.structure.internal,
       internalLength, index, time, high, low, ratesTotal);
+   if(!LuxAlgoDetectEqualPivots(
+         state.structure.equal, equalPivotLength, equalTolerance,
+         index, time, high, low, ratesTotal,
+         state.structure.equalSequence, equalLevels))
+      return false;
 
    SLuxAlgoBreak swingBullish, swingBearish;
    LuxAlgoDetectBreaks(
@@ -123,6 +161,22 @@ bool LuxAlgoStructureEngineStep(
          state.structure.eventSequence,
          internalBullish, internalBearish, events))
       return false;
+
+   for(int eventIndex = 0; eventIndex < ArraySize(events); eventIndex++)
+   {
+      SLuxAlgoZone orderBlock;
+      if(!LuxAlgoCreateOrderBlock(
+            events[eventIndex], index, ratesTotal,
+            time, high, low, state.structure.zoneSequence,
+            orderBlock))
+      {
+         Print("LuxAlgoStructureEngine: unable to determine order block");
+         return false;
+      }
+      if(!LuxAlgoAppendZoneUnique(orderBlock, zones) ||
+         !LuxAlgoAppendZone(orderBlock, newZones))
+         return false;
+   }
 
    swingBias = state.structure.swing.trend;
    internalBias = state.structure.internal.trend;

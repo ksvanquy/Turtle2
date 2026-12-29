@@ -49,7 +49,7 @@ bool MT5DrawingRegistryUpsert(const MT5DrawingRequest &request)
       if(!MT5DrawingRequestChanged(
             g_mt5DrawingRecords[i].request, request) &&
          g_mt5DrawingRecords[i].active)
-         return false;
+         return true;
 
       g_mt5DrawingRecords[i].request = request;
       g_mt5DrawingRecords[i].active = true;
