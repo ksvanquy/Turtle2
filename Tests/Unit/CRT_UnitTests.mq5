@@ -9,6 +9,7 @@ int g_crtFakeLtfLoads=0;
 int g_crtFakeDrawCalls=0;
 int g_crtFakeClearCalls=0;
 int g_crtFakeRedrawCalls=0;
+int g_crtLogHandle=-1;
 bool g_crtLastShowC1H=false;
 bool g_crtLastShowC1L=false;
 bool g_crtLastShowEQ=false;
@@ -23,6 +24,14 @@ void CheckCRT(const string name,const bool passed)
    else
       g_crtTestsFailed++;
    PrintFormat("%s %s",passed ? "PASS" : "FAIL",name);
+   if(g_crtLogHandle>=0)
+     {
+      FileWrite(g_crtLogHandle,
+                TimeToString(TimeLocal(),TIME_DATE|TIME_SECONDS),
+                passed ? "PASS" : "FAIL",
+                name);
+      FileFlush(g_crtLogHandle);
+     }
   }
 
 SCRTRawInputs MakeDefaultRawInputs()
@@ -296,8 +305,331 @@ public:
      }
   };
 
+void FinishCRTTests()
+  {
+   PrintFormat("CRT_CONFORMANCE_SUMMARY spec_revision=1.1 implementation_version=1.10 passed=%d failed=%d",
+                g_crtTestsPassed,g_crtTestsFailed);
+   if(g_crtLogHandle>=0)
+      {
+       FileWrite(g_crtLogHandle,
+                 "SUMMARY",
+                 g_crtTestsFailed==0 ? "PASS" : "FAIL",
+                 "spec_revision=1.1",
+                 "implementation_version=1.10",
+                 "passed="+IntegerToString(g_crtTestsPassed),
+                 "failed="+IntegerToString(g_crtTestsFailed));
+       FileFlush(g_crtLogHandle);
+       FileClose(g_crtLogHandle);
+       g_crtLogHandle=-1;
+      }
+  }
+
+void RunOHLCAndDetectionConformanceTests()
+  {
+   CCRTConfigBuilder config_builder;
+   SCRTRawInputs raw;
+   raw.timeframe_pair=PAIR_H4_M15;
+   raw.lookback_bars=20;
+   raw.max_eval_patterns=10;
+   raw.max_draw_patterns=8;
+   raw.bias_filter=COMBINE;
+   raw.invalid_mode=INVALID_BY_CLOSE;
+   raw.expire_bars=4;
+   raw.hide_finished=false;
+   raw.show_cisd=true;
+   raw.cisd_lookback=48;
+   raw.cisd_setup_filter=true;
+   raw.show_labels=true;
+   raw.show_level_labels=false;
+   raw.show_c1h_on_ltf=true;
+   raw.show_c1l_on_ltf=true;
+   raw.show_eq_on_ltf=true;
+   raw.enable_debug_log=false;
+   raw.object_prefix="CRT_Conformance_";
+   SCRTConfig cfg;
+   config_builder.Build(raw,cfg);
+
+   CCRTDetectionEngine detector;
+   SCRTPattern pattern;
+
+   datetime mismatch_time[2];
+   double mismatch_open[2],mismatch_high[3],mismatch_low[2],mismatch_close[2];
+   mismatch_time[0]=D'2024.01.02 00:00';
+   mismatch_time[1]=D'2024.01.01 20:00';
+   mismatch_open[0]=104.0; mismatch_open[1]=103.0;
+   mismatch_high[0]=110.0; mismatch_high[1]=108.0;
+   mismatch_low[0]=100.0; mismatch_low[1]=99.0;
+   mismatch_close[0]=105.0; mismatch_close[1]=106.0;
+   mismatch_high[2]=111.0;
+   bool mismatch_rejected=!detector.Detect(cfg,1,mismatch_time,
+                                            mismatch_open,mismatch_high,
+                                            mismatch_low,mismatch_close,pattern);
+   CheckCRT("CRT-DATA-004__array_length_mismatch_rejected",mismatch_rejected);
+
+   datetime invalid_time[3];
+   double invalid_open[3],invalid_high[3],invalid_low[3],invalid_close[3];
+   invalid_time[0]=D'2024.01.02 00:00';
+   invalid_time[1]=D'2024.01.01 20:00';
+   invalid_time[2]=D'2024.01.01 16:00';
+   for(int i=0;i<3;i++)
+      {
+       invalid_open[i]=104.0;
+       invalid_high[i]=110.0;
+       invalid_low[i]=100.0;
+       invalid_close[i]=105.0;
+      }
+   invalid_high[1]=90.0;
+   invalid_low[1]=100.0;
+   bool invalid_ohlc_rejected=!detector.Detect(cfg,1,invalid_time,
+                                                 invalid_open,invalid_high,
+                                                 invalid_low,invalid_close,pattern);
+   CheckCRT("CRT-DATA-008__invalid_ohlc_rejected",invalid_ohlc_rejected);
+
+   invalid_time[1]=invalid_time[0];
+   invalid_high[1]=111.0;
+   invalid_low[1]=99.0;
+   bool duplicate_rejected=!detector.Detect(cfg,1,invalid_time,
+                                              invalid_open,invalid_high,
+                                              invalid_low,invalid_close,pattern);
+   CheckCRT("CRT-DATA-010__duplicate_timestamp_rejected",duplicate_rejected);
+
+   datetime reversed_time[3];
+   reversed_time[0]=D'2024.01.01 16:00';
+   reversed_time[1]=D'2024.01.01 20:00';
+   reversed_time[2]=D'2024.01.02 00:00';
+   bool reversed_rejected=!detector.Detect(cfg,1,reversed_time,
+                                             invalid_open,invalid_high,
+                                             invalid_low,invalid_close,pattern);
+   CheckCRT("CRT-DATA-001__HTF_descending_order_enforced",reversed_rejected);
+
+   datetime valid_time[3];
+   double valid_open[3],valid_high[3],valid_low[3],valid_close[3];
+   valid_time[0]=D'2024.01.02 00:00';
+   valid_time[1]=D'2024.01.01 20:00';
+   valid_time[2]=D'2024.01.01 16:00';
+   valid_open[0]=104.0; valid_open[1]=103.0; valid_open[2]=102.0;
+   valid_high[0]=110.0; valid_high[1]=107.0; valid_high[2]=108.0;
+   valid_low[0]=100.0; valid_low[1]=97.0; valid_low[2]=98.0;
+   valid_close[0]=105.0; valid_close[1]=106.0; valid_close[2]=103.0;
+   bool valid_bull=detector.Detect(cfg,1,valid_time,
+                                     valid_open,valid_high,
+                                     valid_low,valid_close,pattern);
+   CheckCRT("CRT-DET-001__valid_bullish_candidate_detected",
+             valid_bull && pattern.bull && pattern.state==CRT_VALID);
+
+   valid_high[1]=112.0;
+   valid_low[1]=101.0;
+   valid_close[1]=107.0;
+   bool valid_bear=detector.Detect(cfg,1,valid_time,
+                                     valid_open,valid_high,
+                                     valid_low,valid_close,pattern);
+   CheckCRT("CRT-DET-004__valid_bearish_candidate_detected",
+             valid_bear && !pattern.bull && pattern.state==CRT_VALID);
+  }
+
+void RunCISDAndDeterminismConformanceTests()
+  {
+   SCRTConfig cfg;
+   cfg.show_cisd=true;
+   cfg.cisd_lookback=48;
+
+   SCRTPattern bull_pattern;
+   bull_pattern.bull=true;
+   bull_pattern.c1_high=110.0;
+   bull_pattern.c1_low=100.0;
+   bull_pattern.c1_mid=105.0;
+   bull_pattern.stop=90.0;
+   bull_pattern.state=CRT_VALID;
+   bull_pattern.state_time=0;
+
+   SPatternWindow bull_window;
+   bull_window.c2_close=D'2024.01.02 00:00';
+   bull_window.c3_end=0;
+   bull_window.expire_time=D'2024.01.03 00:00';
+
+   datetime bull_time[4];
+   double bull_open[4],bull_high[4],bull_low[4],bull_close[4];
+   bull_time[0]=D'2024.01.01 23:45';
+   bull_time[1]=D'2024.01.02 00:00';
+   bull_time[2]=D'2024.01.02 00:15';
+   bull_time[3]=D'2024.01.02 00:30';
+   bull_open[0]=100.0; bull_open[1]=100.0; bull_open[2]=99.0; bull_open[3]=103.0;
+   bull_high[0]=104.0; bull_high[1]=101.0; bull_high[2]=100.0; bull_high[3]=107.0;
+   bull_low[0]=102.0; bull_low[1]=98.0; bull_low[2]=98.0; bull_low[3]=102.0;
+   bull_close[0]=103.0; bull_close[1]=100.0; bull_close[2]=97.0; bull_close[3]=105.0;
+
+   CCRTCISDDetector cisd_detector;
+   SCISDSearchState bull_search;
+   cisd_detector.Initialize(true,true,bull_search);
+   SCISD bull_cisd;
+   bull_cisd.found=false;
+   bull_cisd.leg_time=0;
+   bull_cisd.trigger_time=0;
+   bull_cisd.level=0.0;
+
+   for(int i=0;i<4;i++)
+     {
+      cisd_detector.Detect(cfg,bull_pattern,bull_window,i,bull_time[i],
+                           bull_time[i]>=bull_window.c2_close,
+                           bull_open,bull_high,bull_low,bull_close,
+                           bull_time,bull_search,bull_cisd);
+     }
+   CheckCRT("CRT-CISD-010__bullish_trigger_after_c2",
+            bull_cisd.found &&
+            bull_cisd.trigger_time==bull_time[3] &&
+            bull_cisd.level>0.0 &&
+            bull_cisd.leg_time>0);
+   CheckCRT("CRT-CISD-006__same_extreme_keeps_first_index",
+            bull_search.done && bull_search.extreme_index==1);
+
+   bool repeated_cisd_call=cisd_detector.Detect(cfg,bull_pattern,bull_window,3,
+                                                bull_time[3],true,
+                                                bull_open,bull_high,bull_low,bull_close,
+                                                bull_time,bull_search,bull_cisd);
+   CheckCRT("CRT-CISD-015__found_cisd_is_not_overwritten",
+            !repeated_cisd_call &&
+            bull_cisd.trigger_time==bull_time[3]);
+
+   SCRTPattern bull_repeat;
+   bull_repeat=bull_pattern;
+   SCISDSearchState repeat_search;
+   cisd_detector.Initialize(true,true,repeat_search);
+   SCISD repeat_cisd;
+   repeat_cisd.found=false;
+   repeat_cisd.level=0.0;
+   repeat_cisd.leg_time=0;
+   repeat_cisd.trigger_time=0;
+   for(int i=0;i<4;i++)
+     {
+      cisd_detector.Detect(cfg,bull_repeat,bull_window,i,bull_time[i],
+                           bull_time[i]>=bull_window.c2_close,
+                           bull_open,bull_high,bull_low,bull_close,
+                           bull_time,repeat_search,repeat_cisd);
+     }
+   CheckCRT("CRT-DETERMINISM-001__repeat_cisd_run_matches",
+            bull_cisd.found==repeat_cisd.found &&
+            bull_cisd.leg_time==repeat_cisd.leg_time &&
+            bull_cisd.trigger_time==repeat_cisd.trigger_time &&
+            bull_cisd.level==repeat_cisd.level);
+
+   SCRTPattern bear_pattern;
+   bear_pattern.bull=false;
+   bear_pattern.c1_high=110.0;
+   bear_pattern.c1_low=100.0;
+   bear_pattern.c1_mid=105.0;
+   bear_pattern.stop=112.0;
+   bear_pattern.state=CRT_VALID;
+   bear_pattern.state_time=0;
+
+   SPatternWindow bear_window;
+   bear_window.c2_close=D'2024.01.02 00:00';
+   bear_window.c3_end=0;
+   bear_window.expire_time=D'2024.01.03 00:00';
+
+   datetime bear_time[4];
+   double bear_open[4],bear_high[4],bear_low[4],bear_close[4];
+   bear_time[0]=D'2024.01.01 23:45';
+   bear_time[1]=D'2024.01.02 00:00';
+   bear_time[2]=D'2024.01.02 00:15';
+   bear_time[3]=D'2024.01.02 00:30';
+   bear_open[0]=112.0; bear_open[1]=110.0; bear_open[2]=112.0; bear_open[3]=111.0;
+   bear_high[0]=113.0; bear_high[1]=112.0; bear_high[2]=113.0; bear_high[3]=112.0;
+   bear_low[0]=108.0; bear_low[1]=109.0; bear_low[2]=109.0; bear_low[3]=107.0;
+   bear_close[0]=113.0; bear_close[1]=112.0; bear_close[2]=113.0; bear_close[3]=108.0;
+
+   SCISDSearchState bear_search;
+   cisd_detector.Initialize(false,true,bear_search);
+   SCISD bear_cisd;
+   bear_cisd.found=false;
+   bear_cisd.leg_time=0;
+   bear_cisd.trigger_time=0;
+   bear_cisd.level=0.0;
+   for(int i=0;i<4;i++)
+     {
+      cisd_detector.Detect(cfg,bear_pattern,bear_window,i,bear_time[i],
+                           bear_time[i]>=bear_window.c2_close,
+                           bear_open,bear_high,bear_low,bear_close,
+                           bear_time,bear_search,bear_cisd);
+     }
+   bool bearish_triggered_on_expected_bar=bear_cisd.found &&
+      bear_cisd.trigger_time==bear_time[3] &&
+      bear_cisd.level>0.0;
+   if(!bearish_triggered_on_expected_bar)
+      PrintFormat("CRT-CISD-011 diagnostics | found=%s | trigger=%s | expected=%s | level=%.8f | break_index=%d | extreme_index=%d | extreme=%.8f",
+                  bear_cisd.found ? "true" : "false",
+                  TimeToString(bear_cisd.trigger_time,TIME_DATE|TIME_MINUTES),
+                  TimeToString(bear_time[3],TIME_DATE|TIME_MINUTES),
+                  bear_cisd.level,
+                  bear_search.break_index,
+                  bear_search.extreme_index,
+                  bear_search.extreme);
+   CheckCRT("CRT-CISD-011__bearish_trigger_after_c2",
+            bearish_triggered_on_expected_bar);
+
+   SCRTConfig c3_cfg;
+   c3_cfg.show_cisd=true;
+   c3_cfg.cisd_lookback=48;
+   SPatternWindow c3_window;
+   c3_window.c2_close=bull_window.c2_close;
+   c3_window.c3_end=bull_time[2];
+   c3_window.expire_time=bull_window.expire_time;
+   SCISDSearchState c3_search;
+   cisd_detector.Initialize(true,true,c3_search);
+   SCISD c3_cisd;
+   c3_cisd.found=false;
+   c3_cisd.level=0.0;
+   c3_cisd.leg_time=0;
+   c3_cisd.trigger_time=0;
+   for(int i=0;i<4;i++)
+     {
+      cisd_detector.Detect(c3_cfg,bull_pattern,c3_window,i,bull_time[i],
+                           bull_time[i]>=c3_window.c2_close,
+                           bull_open,bull_high,bull_low,bull_close,
+                           bull_time,c3_search,c3_cisd);
+     }
+   CheckCRT("CRT-CISD-012__C3_boundary_prevents_trigger",
+            !c3_cisd.found);
+
+   SCRTConfig lookback_cfg;
+   lookback_cfg.show_cisd=true;
+   lookback_cfg.cisd_lookback=1;
+   SCISDSearchState lookback_search;
+   cisd_detector.Initialize(true,true,lookback_search);
+   SCISD lookback_cisd;
+   lookback_cisd.found=false;
+   lookback_cisd.level=0.0;
+   lookback_cisd.leg_time=0;
+   lookback_cisd.trigger_time=0;
+   for(int i=0;i<4;i++)
+     {
+      cisd_detector.Detect(lookback_cfg,bull_pattern,bull_window,i,bull_time[i],
+                           bull_time[i]>=bull_window.c2_close,
+                           bull_open,bull_high,bull_low,bull_close,
+                           bull_time,lookback_search,lookback_cisd);
+     }
+   CheckCRT("CRT-CISD-013__lookback_limit_prevents_trigger",
+            !lookback_cisd.found && lookback_search.done);
+
+   CCRTLifecycle lifecycle;
+   SCRTPattern life1=bull_pattern;
+   SCRTPattern life2=bull_pattern;
+   lifecycle.UpdateTargets(life1,D'2024.01.02 00:15',true,106.0,102.0);
+   lifecycle.UpdateTargets(life2,D'2024.01.02 00:15',true,106.0,102.0);
+   CheckCRT("CRT-LIFE-I03__repeat_lifecycle_target_matches",
+            life1.state==life2.state &&
+            life1.state_time==life2.state_time);
+  }
+
 void OnStart()
   {
+   g_crtLogHandle=FileOpen("CRT-Conformance.log",
+                           FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_REWRITE);
+   if(g_crtLogHandle>=0)
+     {
+      FileWrite(g_crtLogHandle,"timestamp","result","test","details");
+      FileFlush(g_crtLogHandle);
+     }
+
    g_crtFakeLtfLoads=0;
    g_crtFakeDrawCalls=0;
    g_crtFakeClearCalls=0;
@@ -312,6 +644,8 @@ void OnStart()
    CheckCRT("CRT_UnitTests_level_labels_default_to_disabled",
             !InpShowLevelLabels);
    RunLifecycleTests();
+   RunOHLCAndDetectionConformanceTests();
+   RunCISDAndDeterminismConformanceTests();
 
    SCRTRawInputs raw=MakeDefaultRawInputs();
    raw.max_eval_patterns=3;
@@ -328,8 +662,7 @@ void OnStart()
    CheckCRT("CRT_UnitTests_runtime_initializes_with_fake_dependencies",initialized);
    if(!initialized)
      {
-      PrintFormat("CRT_UnitTests: %d passed, %d failed",
-                  g_crtTestsPassed,g_crtTestsFailed);
+      FinishCRTTests();
       return;
      }
 
@@ -449,6 +782,5 @@ void OnStart()
       runtimeWithDownBias.Deinitialize();
      }
 
-   PrintFormat("CRT_UnitTests: %d passed, %d failed",
-               g_crtTestsPassed,g_crtTestsFailed);
+   FinishCRTTests();
   }

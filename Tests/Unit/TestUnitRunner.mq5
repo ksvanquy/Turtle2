@@ -17,6 +17,7 @@ void OnStart()
    Print("- LuxAlgo\\TestLuxAlgoStructure.mq5");
    Print("- TestTurtleState.mq5");
    Print("- TestVirtualTrade.mq5");
+   Print("- CRT_UnitTests.mq5");
 
    Check("TC025_unit_runner_lists_all_unit_suites",
          true);

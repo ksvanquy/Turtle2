@@ -281,6 +281,45 @@ class CCRTDataProvider : public ICRTDataProvider
 private:
    string m_symbol;
 
+   bool HasValidOHLC(const datetime &time[],
+                     const double &open[],
+                     const double &high[],
+                     const double &low[],
+                     const double &close[],
+                     const int count,
+                     const bool ascending) const
+     {
+      if(count<1 ||
+         ArraySize(time)!=count ||
+         ArraySize(open)!=count ||
+         ArraySize(high)!=count ||
+         ArraySize(low)!=count ||
+         ArraySize(close)!=count)
+         return false;
+
+      for(int i=0;i<count;i++)
+        {
+         if(time[i]<=0 ||
+            !MathIsValidNumber(open[i]) ||
+            !MathIsValidNumber(high[i]) ||
+            !MathIsValidNumber(low[i]) ||
+            !MathIsValidNumber(close[i]))
+            return false;
+         if(high[i]<open[i] || high[i]<close[i] ||
+            low[i]>open[i] || low[i]>close[i] ||
+            high[i]<low[i])
+            return false;
+         if(i>0)
+           {
+            if(time[i]==time[i-1])
+               return false;
+            if(ascending ? time[i]<=time[i-1] : time[i]>=time[i-1])
+               return false;
+           }
+        }
+      return true;
+     }
+
 public:
    void Initialize(const string symbol)
      {
@@ -312,6 +351,11 @@ public:
       int d=CopyLow(m_symbol,cfg.htf,0,requested,low);
       int e=CopyClose(m_symbol,cfg.htf,0,requested,close);
       available=MathMin(a,MathMin(b,MathMin(c,MathMin(d,e))));
+      if(!HasValidOHLC(time,open,high,low,close,available,false))
+        {
+         available=0;
+         return false;
+        }
       return available>=5;
      }
 
@@ -351,6 +395,17 @@ public:
       datetime current=iTime(m_symbol,cfg.ltf,0);
       while(n>0 && time[n-1]>=current)
          n--;
+
+      if(n<=0)
+        {
+         data_incomplete=true;
+         return 0;
+        }
+      if(!HasValidOHLC(time,open,high,low,close,n,true))
+        {
+         data_incomplete=true;
+         return 0;
+        }
       return n;
      }
 
@@ -435,6 +490,44 @@ public:
 // Quyết định một cặp C1-C2 có tạo thành CRT hay không.
 class CCRTDetectionEngine
   {
+private:
+   bool HasValidCandidateInput(const int c2_index,
+                               const datetime &time[],
+                               const double &open[],
+                               const double &high[],
+                               const double &low[],
+                               const double &close[]) const
+     {
+      int count=ArraySize(time);
+      if(ArraySize(open)!=count ||
+         ArraySize(high)!=count ||
+         ArraySize(low)!=count ||
+         ArraySize(close)!=count)
+         return false;
+      if(c2_index<1 || c2_index+1>=count)
+         return false;
+
+      for(int i=0;i<count;i++)
+        {
+         if(time[i]<=0 ||
+            !MathIsValidNumber(open[i]) ||
+            !MathIsValidNumber(high[i]) ||
+            !MathIsValidNumber(low[i]) ||
+            !MathIsValidNumber(close[i]))
+            return false;
+         if(high[i]<open[i] || high[i]<close[i] ||
+            low[i]>open[i] || low[i]>close[i] ||
+            high[i]<low[i])
+            return false;
+         if(i>0)
+           {
+            if(time[i]>=time[i-1])
+               return false;
+           }
+        }
+      return true;
+     }
+
 public:
    bool Detect(const SCRTConfig &cfg,
                const int c2_index,
@@ -445,6 +538,9 @@ public:
                const double &close[],
                SCRTPattern &pattern) const
      {
+      if(!HasValidCandidateInput(c2_index,time,open,high,low,close))
+         return false;
+
       int c1_index=c2_index+1;
       double c1h=high[c1_index];
       double c1l=low[c1_index];
@@ -742,6 +838,42 @@ private:
    CCRTCISDDetector         m_cisd;
    CCRTLifecycle            m_lifecycle;
 
+   bool HasValidLTFData(const datetime &time[],
+                        const double &open[],
+                        const double &high[],
+                        const double &low[],
+                        const double &close[],
+                        const int count) const
+     {
+      if(count<1 ||
+         ArraySize(time)!=count ||
+         ArraySize(open)!=count ||
+         ArraySize(high)!=count ||
+         ArraySize(low)!=count ||
+         ArraySize(close)!=count)
+         return false;
+
+      for(int i=0;i<count;i++)
+        {
+         if(time[i]<=0 ||
+            !MathIsValidNumber(open[i]) ||
+            !MathIsValidNumber(high[i]) ||
+            !MathIsValidNumber(low[i]) ||
+            !MathIsValidNumber(close[i]))
+            return false;
+         if(high[i]<open[i] || high[i]<close[i] ||
+            low[i]>open[i] || low[i]>close[i] ||
+            high[i]<low[i])
+            return false;
+         if(i>0)
+           {
+            if(time[i]<=time[i-1])
+               return false;
+           }
+        }
+      return true;
+     }
+
 public:
    CCRTEvaluationEngine()
      {
@@ -788,6 +920,11 @@ public:
                                time,open,high,low,close,data_incomplete);
       if(count<=0)
          return false;
+      if(!HasValidLTFData(time,open,high,low,close,count))
+         {
+          data_incomplete=true;
+          return false;
+         }
 
       SCISDSearchState search;
       m_cisd.Initialize(pattern.bull,cfg.show_cisd,search);
