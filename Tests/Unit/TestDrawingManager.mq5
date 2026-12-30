@@ -1,8 +1,6 @@
 #property script_show_inputs
 
 #include "..\TestSupport.mqh"
-#include <Turtle\Adapter\DrawingManager.mqh>
-#include <Turtle\Adapter\IndicatorStatus.mqh>
 
 void OnStart()
 {

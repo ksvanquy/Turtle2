@@ -1,8 +1,6 @@
 #property script_show_inputs
 
 #include "..\TestSupport.mqh"
-#include <Turtle\Adapter\IndicatorReplay.mqh>
-#include <Turtle\Adapter\IndicatorReplayController.mqh>
 
 void OnStart()
 {

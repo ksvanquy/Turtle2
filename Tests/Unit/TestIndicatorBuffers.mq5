@@ -1,7 +1,6 @@
 #property script_show_inputs
 
 #include "..\TestSupport.mqh"
-#include <Turtle\Adapter\IndicatorBuffers.mqh>
 
 void OnStart()
 {

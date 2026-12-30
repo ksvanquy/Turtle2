@@ -1,7 +1,7 @@
 #property script_show_inputs
 
 #define CRT_UNIT_TEST
-#include "..\..\..\Indicators\CRT\CRT.mq5"
+#include "..\..\Indicators\CRT.mq5"
 
 int g_crtTestsPassed=0;
 int g_crtTestsFailed=0;

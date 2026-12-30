@@ -1,12 +1,9 @@
 #ifndef TURTLE_TEST_SUPPORT_MQH
 #define TURTLE_TEST_SUPPORT_MQH
 
-#include <Turtle\Domain\TurtleRules.mqh>
-#include <Turtle\Domain\TurtleState.mqh>
-#include <Turtle\Market\Donchian.mqh>
-#include <Turtle\Market\TurtleN.mqh>
-#include <Turtle\Replay\TurtleOHLCReplay.mqh>
-#include <Turtle\Risk\UnitSizing.mqh>
+#define TURTLE_UNIT_TEST
+#include "..\Indicators\Turtle.mq5"
+#undef TURTLE_UNIT_TEST
 
 int g_passed = 0;
 int g_failed = 0;

@@ -11,52 +11,25 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $mappings = @(
     @{
-        Source = Join-Path $repoRoot 'Include\DataEngine'
-        Destination = Join-Path $Mql5Path 'Include\DataEngine'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Include\EventEngine'
-        Destination = Join-Path $Mql5Path 'Include\EventEngine'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Include\DrawingEngine'
-        Destination = Join-Path $Mql5Path 'Include\DrawingEngine'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Include\LuxAlgo'
-        Destination = Join-Path $Mql5Path 'Include\LuxAlgo'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Include\TimeframeEngine'
-        Destination = Join-Path $Mql5Path 'Include\TimeframeEngine'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Include\Turtle'
-        Destination = Join-Path $Mql5Path 'Include\Turtle'
-    },
-    @{
         Source = Join-Path $repoRoot 'Experts'
         Destination = Join-Path $Mql5Path 'Experts'
     },
     @{
-        Source = Join-Path $repoRoot 'Indicators\Turtle'
-        Destination = Join-Path $Mql5Path 'Indicators\Turtle'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Indicators\LuxAlgo'
-        Destination = Join-Path $Mql5Path 'Indicators\LuxAlgo'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Indicators\MeanReversion'
-        Destination = Join-Path $Mql5Path 'Indicators\MeanReversion'
-    },
-    @{
-        Source = Join-Path $repoRoot 'Indicators\CRT'
-        Destination = Join-Path $Mql5Path 'Indicators\CRT'
+        Source = Join-Path $repoRoot 'Indicators'
+        Destination = Join-Path $Mql5Path 'Indicators'
     },
     @{
         Source = Join-Path $repoRoot 'Tests'
         Destination = Join-Path $Mql5Path 'Scripts\Turtle2Tests'
+    },
+    # Mirror indicators for relative includes used by test scripts.
+    @{
+        Source = Join-Path $repoRoot 'Indicators'
+        Destination = Join-Path $Mql5Path 'Scripts\Indicators'
+    },
+    @{
+        Source = Join-Path $repoRoot 'Profiles\Templates'
+        Destination = Join-Path $Mql5Path 'Profiles\Templates'
     }
 )
 
@@ -102,31 +75,13 @@ function Sync-MT5Files {
         }
     }
 
-    foreach ($obsoleteAdapterFile in @('DrawingObject.mqh', 'DrawingLayout.mqh')) {
-        $sourceFile = Join-Path `
-            $repoRoot "Include\Turtle\Adapter\$obsoleteAdapterFile"
-        $destinationFile = Join-Path `
-            $Mql5Path "Include\Turtle\Adapter\$obsoleteAdapterFile"
-        if (-not (Test-Path -LiteralPath $sourceFile) -and
-            (Test-Path -LiteralPath $destinationFile -PathType Leaf)) {
-            Remove-Item -LiteralPath $destinationFile -Force
-            Write-Host "Removed obsolete Turtle adapter $obsoleteAdapterFile."
-        }
-    }
-
-    $obsoleteLuxAlgoFiles = @(
-        'Adapter\EventStore.mqh',
-        'Structure\EventRecorder.mqh'
-    )
-    foreach ($relativePath in $obsoleteLuxAlgoFiles) {
-        $sourceFile = Join-Path $repoRoot "Include\LuxAlgo\$relativePath"
-        $destinationFile = Join-Path `
-            $Mql5Path "Include\LuxAlgo\$relativePath"
-        if (-not (Test-Path -LiteralPath $sourceFile) -and
-            (Test-Path -LiteralPath $destinationFile -PathType Leaf)) {
-            Remove-Item -LiteralPath $destinationFile -Force
-            Write-Host "Removed obsolete LuxAlgo module $relativePath."
-        }
+    $obsoleteDrawingEngineTest = Join-Path `
+        $Mql5Path 'Scripts\Turtle2Tests\Unit\DrawingEngine\TestDrawingEngine.mq5'
+    if (-not (Test-Path -LiteralPath `
+            (Join-Path $repoRoot 'Tests\Unit\DrawingEngine\TestDrawingEngine.mq5')) -and
+        (Test-Path -LiteralPath $obsoleteDrawingEngineTest -PathType Leaf)) {
+        Remove-Item -LiteralPath $obsoleteDrawingEngineTest -Force
+        Write-Host 'Removed obsolete DrawingEngine test.'
     }
 
     return $updated
