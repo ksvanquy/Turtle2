@@ -8,7 +8,6 @@ void OnStart()
    Print("Run individual scripts in Tests/Unit:");
    Print("- TestTurtleN.mq5");
    Print("- TestDonchian.mq5");
-   Print("- TestUnitSizing.mq5");
    Print("- TestTurtleRules.mq5");
    Print("- TestIndicatorReplay.mq5");
    Print("- TestIndicatorBuffers.mq5");

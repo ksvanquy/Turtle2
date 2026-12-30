@@ -1,8 +1,8 @@
 # Turtle Indicator for MetaTrader 5
 
-Repo gồm các indicator MT5 Turtle, SMC và Mean Reversion. Indicator Turtle mô
-phỏng trạng thái, hiển thị kênh breakout, N, Unit, stop và tín hiệu, nhưng không
-mở hoặc quản lý lệnh giao dịch thực.
+Repo gồm các indicator MT5 Turtle, SMC và Mean Reversion. Indicator Turtle phát
+hiện setup breakout, điểm vào/nhồi lệnh, exit và stop trên nến D1 đã đóng; không
+tính lot theo vốn, xử lý trạng thái live hay mở/quản lý lệnh giao dịch thực.
 
 ## Cấu trúc
 

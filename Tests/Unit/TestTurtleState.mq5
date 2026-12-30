@@ -24,11 +24,10 @@ void OnStart()
    TurtleBar bar;
    ZeroMemory(bar);
    Check("TC019_bar_defaults",
-         bar.entryDir == 0 &&
+         bar.entryCount == 0 &&
          bar.addCount == 0 &&
          bar.exitCount == 0 &&
-         !bar.assumed &&
-         bar.entryCount == 0);
+         !bar.assumed);
 
    PrintFormat("TestTurtleState: %d passed, %d failed",
                g_passed, g_failed);

@@ -190,9 +190,6 @@ struct TurtleBar
    double enHi, enLo, exHi, exLo;
    bool   assumed;
 
-   int    entryDir;
-   double entryPx;
-   bool   entryFailsafe;
    int    entryCount;
    TurtleEntryEvent entries[TURTLE_MAX_DAILY_EVENTS];
 
@@ -282,18 +279,6 @@ void TurtlePresentationAddLabel(
 color TurtlePresentationDirColor(int dir)
 {
    return dir > 0 ? TURTLE_CLR_LONG : TURTLE_CLR_SHORT;
-}
-
-string TurtlePresentationUnitCode(int units, bool isFailsafe)
-{
-   return (isFailsafe ? "FS55 " : "") + IntegerToString(units) + "U";
-}
-
-string TurtlePresentationStopCode(int unitsLeft)
-{
-   return unitsLeft > 0
-          ? "STOP 2N →" + IntegerToString(unitsLeft) + "U"
-          : "STOP 2N";
 }
 
 #endif
@@ -590,7 +575,6 @@ void MT5DrawingRequestInit(
 
 MT5DrawingRecord g_mt5DrawingRecords[];
 int g_mt5DrawingRecordCount = 0;
-int g_mt5DrawingCreatedObjectCount = 0;
 bool g_mt5DrawingRegistryDirty = false;
 
 bool MT5DrawingRequestChanged(
@@ -746,21 +730,6 @@ void MT5DrawingRegistryMarkRendered(const string key, bool rendered)
    }
 }
 
-void MT5DrawingRegistryMarkCreated()
-{
-   g_mt5DrawingCreatedObjectCount++;
-}
-
-void MT5DrawingRegistryResetCreatedCount()
-{
-   g_mt5DrawingCreatedObjectCount = 0;
-}
-
-int MT5DrawingRegistryCreatedCount()
-{
-   return g_mt5DrawingCreatedObjectCount;
-}
-
 void MT5DrawingRegistryMarkDirty()
 {
    if(g_mt5DrawingRecordCount > 0)
@@ -782,7 +751,6 @@ void MT5DrawingRegistryClear()
    g_mt5DrawingRecordCount = 0;
    if(ArrayResize(g_mt5DrawingRecords, 0) < 0)
       Print("MT5DrawingRegistry: unable to release object records");
-   g_mt5DrawingCreatedObjectCount = 0;
    g_mt5DrawingRegistryDirty = false;
 }
 
@@ -1262,7 +1230,6 @@ bool MT5DrawingLifecycleDeleteAllObjects(const string prefix)
    }
    if(complete)
    {
-      MT5DrawingRegistryResetCreatedCount();
       MT5DrawingRegistryMarkClean();
    }
    else
@@ -1353,8 +1320,6 @@ bool MT5DrawingLifecycleRefresh(
          complete = false;
          continue;
       }
-      if(created)
-         MT5DrawingRegistryMarkCreated();
       MT5DrawingRegistryMarkRendered(request.key, true);
    }
 
@@ -1567,10 +1532,6 @@ public:
       return MT5DrawingRegistryIsDirty();
    }
 
-   int CreatedObjectCount()
-   {
-      return MT5DrawingRegistryCreatedCount();
-   }
 };
 
 #endif
@@ -1647,41 +1608,9 @@ bool TurtleDrawingRegistryRemove(const string key)
    return MT5DrawingRegistryRemove(key);
 }
 
-bool TurtleDrawingRegistryDeactivate(const string key)
-{
-   return MT5DrawingRegistryDeactivate(key);
-}
-
-int TurtleDrawingRegistryExpiredKeys(
-   datetime oldestTime,
-   string &expiredKeys[])
-{
-   return MT5DrawingRegistryExpiredKeys(oldestTime, expiredKeys);
-}
-
-void TurtleDrawingRegistryClear()
-{
-   MT5DrawingRegistryClear();
-}
-
-void TurtleDrawingRegistryMarkRendered(const string key, bool rendered)
-{
-   MT5DrawingRegistryMarkRendered(key, rendered);
-}
-
-void TurtleDrawingRegistryMarkObjectCreated()
-{
-   MT5DrawingRegistryMarkCreated();
-}
-
 void TurtleDrawingRegistryMarkAllDirty()
 {
    MT5DrawingRegistryMarkDirty();
-}
-
-void TurtleDrawingRegistryResetCreatedObjectCount()
-{
-   MT5DrawingRegistryResetCreatedCount();
 }
 
 void TurtleDrawingRegistryMarkClean()
@@ -1692,11 +1621,6 @@ void TurtleDrawingRegistryMarkClean()
 bool TurtleDrawingRegistryIsDirty()
 {
    return MT5DrawingRegistryIsDirty();
-}
-
-int TurtleDrawingRegistryCreatedObjectCount()
-{
-   return MT5DrawingRegistryCreatedCount();
 }
 
 #endif
@@ -1825,25 +1749,6 @@ void TurtleDrawingManagerClear()
 bool TurtleDrawingManagerIsDirty()
 {
    return TurtleDrawingRegistryIsDirty();
-}
-
-bool TurtleDrawingManagerBlinkLabel(
-   const string key,
-   bool bright,
-   color brightColor,
-   color dimColor)
-{
-   string name = TURTLE_DRAWING_OBJECT_PREFIX + key;
-   if(ObjectFind(0, name) < 0)
-      return false;
-   return ObjectSetInteger(
-      0, name, OBJPROP_COLOR,
-      bright ? brightColor : dimColor);
-}
-
-int TurtleDrawingManagerCreatedObjectCount()
-{
-   return TurtleDrawingRegistryCreatedObjectCount();
 }
 
 #endif
@@ -2410,9 +2315,6 @@ void TurtleOHLCReplayOpenPosition(State &s,
    bar.entries[index].direction = direction;
    bar.entries[index].price = price;
    bar.entries[index].failsafe = failsafe;
-   bar.entryDir = direction;
-   bar.entryPx = price;
-   bar.entryFailsafe = failsafe;
 }
 
 void TurtleOHLCReplayProcessNewPosition(
@@ -2615,13 +2517,6 @@ double TurtleN(int i, double prevN, const double &h[], const double &l[], const 
 
 // ===== END Turtle/Market/TurtleN.mqh =====
 
-void TurtleIndicatorReplayAppendReason(string &reason,
-                                       const string detail)
-{
-   if(StringLen(reason) > 0) reason += "; ";
-   reason += detail;
-}
-
 void TurtleIndicatorReplayAppendBarLabel(
    string &bucket,
    const string code)
@@ -2639,46 +2534,6 @@ string TurtleIndicatorReplayEventKey(
 {
    return "OHLC_" + IntegerToString((long)eventTime) + "_" +
           eventType + "_" + IntegerToString(sequence);
-}
-
-void TurtleIndicatorReplaySetBarReason(
-   const State &state,
-   const TurtleBar &bar,
-   ENUM_TURTLE system,
-   string &barReason)
-{
-   string reason = "";
-   for(int i = 0; i < bar.exitCount; i++)
-   {
-      string prefix = bar.exits[i].unitsLeft == 0 ? "FLAT do " : "";
-      if(bar.exits[i].byStop)
-         TurtleIndicatorReplayAppendReason(
-            reason, prefix +
-                    TurtlePresentationStopCode(bar.exits[i].unitsLeft));
-      if(bar.exits[i].byChannel)
-         TurtleIndicatorReplayAppendReason(
-            reason, prefix +
-                    (system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D"));
-   }
-   if(bar.exitCount == 0 && state.dir == 0)
-      TurtleIndicatorReplayAppendReason(
-         reason, "Không có Entry đủ điều kiện");
-
-   for(int i = 0; i < bar.entryCount; i++)
-   {
-      string entryReason =
-         bar.entries[i].direction > 0 ? "Entry LONG" : "Entry SHORT";
-      if(bar.entries[i].failsafe) entryReason += " FS55";
-      TurtleIndicatorReplayAppendReason(reason, entryReason);
-   }
-   for(int i = 0; i < bar.addCount; i++)
-      TurtleIndicatorReplayAppendReason(
-         reason, "Add " + IntegerToString(bar.adds[i].units) + "U");
-   if(StringLen(reason) == 0)
-      reason = "Không có sự kiện mới; giữ vị thế";
-   if(bar.assumed)
-      reason = "Giả định OHLC; " + reason;
-   barReason = reason;
 }
 
 void TurtleIndicatorReplayDisplayOnly(
@@ -2775,16 +2630,12 @@ void TurtleIndicatorReplayBuildPresentation(
    const double &close[],
    const double &n[],
    const TurtleBar &bar,
-   string &barReason,
    TurtleIndicatorPresentation &presentation)
 {
    TurtlePresentationReset(presentation);
    presentation.n = TurtleN(
       i, i > N_PERIOD ? n[i - 1] : 0.0, high, low, close);
    if(i < FAILSAFE) return;
-
-   TurtleIndicatorReplaySetBarReason(
-      state, bar, params.system, barReason);
 
    presentation.enHi = bar.enHi;
    presentation.enLo = bar.enLo;
@@ -2830,8 +2681,7 @@ void TurtleIndicatorReplayBuildPresentation(
             tooltip = matchingStops > 1
                       ? "STOP 2N ×" +
                         IntegerToString(matchingStops)
-                      : TurtlePresentationStopCode(
-                           bar.exits[event].unitsLeft);
+                      : "STOP 2N";
             label = "× STOP 2N";
             labelColor = clrRed;
          }
@@ -2860,7 +2710,7 @@ void TurtleIndicatorReplayBuildPresentation(
          TurtleIndicatorReplayEventKey(time[i], "ENTRY", event),
          time[i], bar.entries[event].price,
          bar.entries[event].direction > 0,
-         TurtlePresentationUnitCode(1, bar.entries[event].failsafe),
+         bar.entries[event].failsafe ? "FS55 ENTRY" : "ENTRY",
          TurtlePresentationDirColor(bar.entries[event].direction));
    }
 
@@ -2872,34 +2722,13 @@ void TurtleIndicatorReplayBuildPresentation(
          TurtleIndicatorReplayEventKey(time[i], "ADD", event),
          time[i], bar.adds[event].price,
          bar.adds[event].direction > 0,
-         TurtlePresentationUnitCode(bar.adds[event].units, false),
+         "ADD " + IntegerToString(bar.adds[event].units - 1),
          TurtlePresentationDirColor(bar.adds[event].direction),
          true);
    }
 
    if(state.dir != 0)
       presentation.stopLine = state.stop[state.units - 1];
-}
-
-void TurtleIndicatorReplayOHLC(
-   State &state,
-   const TurtleParams &params,
-   int i,
-   const datetime &time[],
-   const double &open[],
-   const double &high[],
-   const double &low[],
-   const double &close[],
-   const double &n[],
-   string &barReason,
-   TurtleBar &bar,
-   TurtleIndicatorPresentation &presentation)
-{
-   TurtleIndicatorReplayStepD1(
-      state, params, i, open, high, low, close, n, bar);
-   TurtleIndicatorReplayBuildPresentation(
-      state, params, i, time, high, low, close, n,
-      bar, barReason, presentation);
 }
 
 #endif
@@ -2947,9 +2776,6 @@ void TurtleIntrabarAppendEvents(
       }
       int index = dayBar.entryCount++;
       dayBar.entries[index] = subBar.entries[i];
-      dayBar.entryDir = subBar.entries[i].direction;
-      dayBar.entryPx = subBar.entries[i].price;
-      dayBar.entryFailsafe = subBar.entries[i].failsafe;
    }
 
    for(int i = 0; i < subBar.addCount; i++)
@@ -3132,7 +2958,6 @@ datetime g_h1PendingTimes[];
 datetime g_m1PendingTimes[];
 TurtleReplayCheckpoint g_replayCheckpoints[];
 TurtleReplayOutputCounts g_replayOutputCounts[];
-string g_barReason = "Chưa có sự kiện";
 
 void TurtleIndicatorMarkH1Pending(datetime d1Time)
 {
@@ -3298,7 +3123,6 @@ void TurtleIndicatorReplayD1WithIntrabar(
    const double &low[],
    const double &close[],
    const double &n[],
-   string &barReason,
    TurtleBar &resultBar,
    TurtleIndicatorPresentation &presentation)
 {
@@ -3357,7 +3181,7 @@ void TurtleIndicatorReplayD1WithIntrabar(
    resultBar = d1Bar;
    TurtleIndicatorReplayBuildPresentation(
       state, params, i, time, high, low, close, n,
-      d1Bar, barReason, presentation);
+      d1Bar, presentation);
 }
 
 #endif
@@ -3369,203 +3193,9 @@ void TurtleIndicatorReplayD1WithIntrabar(
 #define TURTLE_ADAPTER_INDICATOR_STATUS_MQH
 
 
-// ===== BEGIN Turtle/Risk/UnitSizing.mqh =====
-#ifndef TURTLE_RISK_UNIT_SIZING_MQH
-#define TURTLE_RISK_UNIT_SIZING_MQH
-
-double TurtleUnitLotsFromSpec(double n, double capital, double riskPercent,
-                              double tickValueLoss, double tickSize, double volumeStep,
-                              double volumeMin, double volumeMax)
-{
-   if(n <= 0 ||
-      capital <= 0 ||
-      riskPercent <= 0 ||
-      tickValueLoss <= 0 ||
-      tickSize <= 0 ||
-      volumeStep <= 0 ||
-      volumeMin < 0 ||
-      volumeMax < 0 ||
-      volumeMax < volumeMin)
-      return 0;
-   double lots = capital * riskPercent / 100.0
-                 / (n / tickSize * tickValueLoss);
-   lots = MathFloor(lots / volumeStep + 1e-8) * volumeStep;
-   double adjustedMin =
-      MathCeil(volumeMin / volumeStep - 1e-8) * volumeStep;
-   double adjustedMax =
-      MathFloor(volumeMax / volumeStep + 1e-8) * volumeStep;
-   if(adjustedMax < adjustedMin) return 0;
-   if(lots < adjustedMin) return 0;
-   return MathMin(lots, adjustedMax);
-}
-
-// Number of lots for one Unit; capital is the equity used for risk sizing.
-
-double TurtleUnitLots(string symbol, double n, double capital, double riskPercent)
-{
-   double tv   = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE_LOSS);
-   double ts   = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE);
-   double step = SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP);
-   double minLot = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MIN);
-   double maxLot = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MAX);
-   return TurtleUnitLotsFromSpec(n, capital, riskPercent, tv, ts, step, minLot, maxLot);
-}
-
-#endif
-
-// ===== END Turtle/Risk/UnitSizing.mqh =====
-
 // ===== BEGIN Turtle/Adapter/DrawingManager.mqh =====
 
 // ===== END Turtle/Adapter/DrawingManager.mqh =====
-
-string g_lastKey = "";
-string g_alerted = "";
-datetime g_alertBar = 0;
-double g_liveExitPrice = EMPTY_VALUE;
-bool g_liveExitBlinking = false;
-bool g_liveExitBlinkPhase = false;
-ulong g_liveExitBlinkUntil = 0;
-
-string TurtleIndicatorLiveExitText(
-   ENUM_TURTLE system,
-   double channelPrice)
-{
-   string channelName =
-      system == SYSTEM_1 ? "EXIT 10D" : "EXIT 20D";
-   return channelName + " " +
-          DoubleToString(channelPrice, _Digits);
-}
-
-void TurtleIndicatorBlinkLiveExit()
-{
-   if(!g_liveExitBlinking)
-   {
-      TurtleDrawingManagerBlinkLabel(
-         "LIVE_CH", true, clrYellow, C'255,245,157');
-      return;
-   }
-
-   if((ulong)GetTickCount() >= g_liveExitBlinkUntil)
-   {
-      g_liveExitBlinking = false;
-      TurtleDrawingManagerBlinkLabel(
-         "LIVE_CH", true, clrYellow, C'255,245,157');
-      return;
-   }
-
-   g_liveExitBlinkPhase = !g_liveExitBlinkPhase;
-   TurtleDrawingManagerBlinkLabel(
-      "LIVE_CH", g_liveExitBlinkPhase,
-      clrYellow, C'255,245,157');
-}
-
-void TurtleIndicatorUpdateLiveStatus(
-   const State &live,
-   int last,
-   const datetime &time[],
-   const double &exitHigh[],
-   const double &exitLow[],
-   const double &nBuffer[],
-   ENUM_TURTLE system,
-   bool showLabels,
-   int labelLookback,
-   int fontSize,
-   int labelGapPx,
-   bool first,
-   bool refinementReplay,
-   bool alerts,
-   double riskPercent,
-   const string &barReason)
-{
-   if(labelLookback > 0)
-      TurtleDrawingManagerPrune(
-         time[MathMax(0, last - labelLookback + 1)]);
-
-   TurtleIndicatorPresentation presentation;
-   TurtlePresentationReset(presentation);
-   if(showLabels)
-   {
-      double channelPrice =
-         live.dir < 0 ? exitHigh[last] : exitLow[last];
-      if(channelPrice != EMPTY_VALUE && channelPrice > 0)
-      {
-         if(g_liveExitPrice != EMPTY_VALUE &&
-            MathAbs(channelPrice - g_liveExitPrice) > _Point * 0.5)
-         {
-            g_liveExitBlinking = true;
-            g_liveExitBlinkUntil = (ulong)GetTickCount() + 3000;
-         }
-         g_liveExitPrice = channelPrice;
-      }
-      if(channelPrice != EMPTY_VALUE && channelPrice > 0)
-         TurtlePresentationAddLabel(
-            presentation, "LIVE_CH", time[last], channelPrice,
-            false,
-            TurtleIndicatorLiveExitText(system, channelPrice),
-            clrYellow);
-      if(live.dir != 0)
-         TurtlePresentationAddLabel(
-            presentation, "LIVE_SL", time[last],
-            live.stop[live.units - 1],
-            false,
-            "STOP 2N " +
-            DoubleToString(live.stop[live.units - 1], _Digits),
-            TurtlePresentationDirColor(live.dir));
-      else
-         TurtleDrawingManagerRemove("LIVE_SL");
-      TurtleDrawingManagerApplyPresentation(presentation);
-   }
-   else
-   {
-      TurtleDrawingManagerRemove("LIVE_CH");
-      TurtleDrawingManagerRemove("LIVE_SL");
-   }
-   if(first || TurtleDrawingManagerIsDirty())
-      TurtleDrawingManagerLayout(fontSize, labelGapPx);
-
-   double n = nBuffer[last - 1];
-   string side =
-      live.dir > 0 ? "LONG" :
-      (live.dir < 0 ? "SHORT" : "FLAT");
-   string stateSummary =
-      side + " " + IntegerToString(live.units) + " Unit";
-   string info = StringFormat(
-      "Turtle S%d | %s | N=%s | 1 Unit=%.2f lot | Lbl=%d",
-      (int)system, stateSummary,
-      DoubleToString(n, _Digits),
-      TurtleUnitLots(
-         _Symbol, live.dir != 0 ? live.n : n,
-         AccountInfoDouble(ACCOUNT_EQUITY),
-         riskPercent),
-      TurtleDrawingManagerCreatedObjectCount());
-   info += "\nVisualization: OHLC D1; refinement H1/M1 tùy dữ liệu";
-   info += "\n" + barReason;
-   if(live.dir != 0)
-      info += " | STP=" +
-              DoubleToString(live.stop[live.units - 1], _Digits);
-   if(_Period != PERIOD_D1)
-      info += "\nLưu ý: luật gốc dùng khung D1";
-   Comment(info);
-
-   string key = side + IntegerToString(live.units);
-   if(time[last] != g_alertBar)
-   {
-      g_alertBar = time[last];
-      g_alerted = "|";
-   }
-   if(alerts &&
-      !first &&
-      !refinementReplay &&
-      key != g_lastKey &&
-      StringFind(g_alerted, "|" + key + "|") < 0)
-   {
-      Alert(_Symbol, ": Turtle ", side, " ", live.units,
-            " Unit | ", barReason);
-      g_alerted += key + "|";
-   }
-   g_lastKey = key;
-}
 
 #endif
 
@@ -3573,8 +3203,6 @@ void TurtleIndicatorUpdateLiveStatus(
 
 #ifndef TURTLE_UNIT_TEST
 input ENUM_TURTLE InpSystem = SYSTEM_1;
-input double InpRiskPercent = 1.0;
-input bool InpAlerts = false;
 input bool InpShowHigh = false;
 input bool InpShowLow = false;
 input bool InpShowExit = false;
@@ -3619,21 +3247,12 @@ int OnInit()
    IndicatorSetString(
       INDICATOR_SHORTNAME,
       "Turtle S" + IntegerToString((int)InpSystem) + " v1.92");
-   if(!EventSetMillisecondTimer(500))
-      Print("Turtle: unable to start live exit blink timer");
    return INIT_SUCCEEDED;
 }
 
 void OnDeinit(const int reason)
 {
-   EventKillTimer();
    TurtleDrawingManagerClear();
-   Comment("");
-}
-
-void OnTimer()
-{
-   TurtleIndicatorBlinkLiveExit();
 }
 
 int OnCalculate(const int rates_total,
@@ -3673,7 +3292,6 @@ int OnCalculate(const int rates_total,
       ZeroMemory(g_state);
       g_replayStartIndex = MathMax(1, FAILSAFE);
       g_next = g_replayStartIndex;
-      g_barReason = "Chưa có sự kiện";
       ArrayResize(g_h1PendingTimes, 0);
       ArrayResize(g_m1PendingTimes, 0);
       NBuf[0] = EMPTY_VALUE;
@@ -3716,20 +3334,20 @@ int OnCalculate(const int rates_total,
 
    while(g_next < rates_total - 1)
    {
-      bool closingLiveBar =
+      bool newlyClosedBar =
          !first &&
          !refinementReplay &&
          g_next == prev_calculated - 1;
-      if(closingLiveBar &&
+      if(newlyClosedBar &&
          !TurtleDrawingManagerRemoveAtTime(time[g_next]))
-         Print("Turtle: unable to remove labels from the closed candle");
+         Print("Turtle: unable to replace labels on the closed candle");
 
       g_replayCheckpoints[g_next].beforeBar = g_state;
       TurtleBar replayBar;
       TurtleIndicatorReplayD1WithIntrabar(
          g_state, g_params, g_next,
          time, open, high, low, close,
-         NBuf, g_barReason, replayBar, presentation);
+         NBuf, replayBar, presentation);
       TurtleIndicatorStoreOutputCounts(g_next, replayBar);
       TurtleIndicatorBuffersMap(
          g_next, presentation,
@@ -3746,28 +3364,21 @@ int OnCalculate(const int rates_total,
    }
 
    int last = rates_total - 1;
+   if(InpLabelLookback > 0)
+      TurtleDrawingManagerPrune(
+         time[MathMax(0, last - InpLabelLookback + 1)]);
    if(!TurtleDrawingManagerRemoveAtTime(time[last]))
-      Print("Turtle: unable to remove live-candle labels");
-   State live = g_state;
-   TurtleBar liveBar;
-   TurtleIndicatorReplayOHLC(
-      live, g_params, last,
-      time, open, high, low, close,
-      NBuf, g_barReason, liveBar, presentation);
-   TurtleIndicatorStoreOutputCounts(last, liveBar);
+      Print("Turtle: unable to remove current-candle labels");
+   TurtleIndicatorReplayDisplayOnly(
+      last, high, low, close, g_params, NBuf, presentation);
    TurtleIndicatorBuffersMap(
       last, presentation,
       EnHi, EnLo, ExHi, ExLo, StopLine,
       BuyA, SellA, AddBuyA, AddSellA, ExitA,
       AddBuy2A, AddSell2A, AddBuy3A, AddSell3A,
       Exit2A, Exit3A, Exit4A, AssumedA, NBuf);
-   TurtleDrawingManagerApplyPresentation(presentation);
-
-   TurtleIndicatorUpdateLiveStatus(
-      live, last, time, ExHi, ExLo, NBuf,
-      InpSystem, InpShowLabels, InpLabelLookback,
-      InpFontSize, InpLabelGapPx, first, refinementReplay,
-      InpAlerts, InpRiskPercent, g_barReason);
+   if(first || TurtleDrawingManagerIsDirty())
+      TurtleDrawingManagerLayout(InpFontSize, InpLabelGapPx);
    return rates_total;
 }
 #endif

@@ -94,23 +94,47 @@ void OnStart()
    stopBar.exits[3].price = 98.0;
    stopBar.exits[3].byChannel = true;
    stopBar.exits[3].unitsLeft = 0;
-   string reason = "";
+   stopBar.entryCount = 1;
+   stopBar.entries[0].direction = 1;
+   stopBar.entries[0].price = 99.0;
+   stopBar.entries[0].failsafe = true;
+   stopBar.addCount = 1;
+   stopBar.adds[0].direction = 1;
+   stopBar.adds[0].price = 101.0;
+   stopBar.adds[0].units = 2;
    TurtleIndicatorReplayBuildPresentation(
       state, params, 55, time, high, low, close, n,
-      stopBar, reason, presentation);
+      stopBar, presentation);
    Check("TC306_display_groups_same_price_stop_exits_with_stop_label",
          stopBar.exitCount == 4 &&
          presentation.exit == 98.0 &&
          presentation.exit2 == 98.0 &&
          presentation.exit3 == 97.0 &&
          presentation.exit4 == 98.0 &&
-         presentation.labelCount == 3 &&
+         presentation.labelCount == 5 &&
          presentation.labels[0].text == "× STOP 2N" &&
          presentation.labels[0].tooltip == "STOP 2N ×2" &&
          presentation.labels[0].clr == clrRed &&
          presentation.labels[1].text == "× STOP 2N" &&
-         presentation.labels[1].tooltip == "STOP 2N →1U" &&
-         presentation.labels[2].text == "EXIT 20D");
+         presentation.labels[1].tooltip == "STOP 2N" &&
+         presentation.labels[2].text == "EXIT 20D" &&
+         presentation.labels[3].text == "FS55 ENTRY" &&
+         presentation.labels[4].text == "ADD 1");
+
+   high[55] = 120.0;
+   low[55] = 80.0;
+   close[55] = 110.0;
+   TurtleIndicatorReplayDisplayOnly(
+      55, high, low, close, params, n, presentation);
+   Check("TC307_open_bar_shows_levels_without_live_signals",
+         presentation.enHi == 100.0 &&
+         presentation.enLo == 90.0 &&
+         presentation.buy == EMPTY_VALUE &&
+         presentation.sell == EMPTY_VALUE &&
+         presentation.addBuy == EMPTY_VALUE &&
+         presentation.addSell == EMPTY_VALUE &&
+         presentation.exit == EMPTY_VALUE &&
+         presentation.stopLine == EMPTY_VALUE);
 
    PrintFormat("TestIndicatorReplay: %d passed, %d failed",
                g_passed, g_failed);

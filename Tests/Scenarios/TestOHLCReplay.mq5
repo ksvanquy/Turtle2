@@ -234,12 +234,14 @@ void OnStart()
    TurtleOHLCReplayStep(
       state, params, 55, 1.0, o, h, l, c, bar);
    Check("TC216_ohlc_replay_entry_and_add",
-         bar.entryDir == 1 &&
+         bar.entryCount == 1 &&
+         bar.entries[0].direction == 1 &&
          bar.addCount == 3 &&
          bar.adds[0].direction == 1 &&
          state.dir == 1 &&
          state.units == 4);
-   CheckNear("TC217_ohlc_replay_entry_price", bar.entryPx, 100.2);
+   CheckNear(
+      "TC217_ohlc_replay_entry_price", bar.entries[0].price, 100.2);
    CheckNear("TC218_ohlc_replay_add_price", bar.adds[0].price, 100.7);
    CheckNear("TC236_ohlc_replay_keeps_last_add", bar.adds[2].price, 101.7);
 
@@ -293,7 +295,7 @@ void OnStart()
          state.dir == -1 &&
          state.isFailsafe &&
          bar.entryCount == 1 &&
-         bar.entryFailsafe);
+         bar.entries[0].failsafe);
 
    ZeroMemory(state);
    state.virt.active = true;
@@ -314,7 +316,7 @@ void OnStart()
          state.dir == -1 &&
          !state.isFailsafe &&
          bar.entryCount == 1 &&
-         !bar.entryFailsafe);
+         !bar.entries[0].failsafe);
 
    ZeroMemory(state);
    state.dir = 1;
@@ -364,7 +366,8 @@ void OnStart()
       state, params, 56, 1.0, o, h, l, c, bar);
    Check("TC248_replay_continues_after_assumed_bar",
          !bar.assumed &&
-         bar.entryDir == 1 &&
+         bar.entryCount == 1 &&
+         bar.entries[0].direction == 1 &&
          bar.addCount == 1 &&
          state.dir == 1 &&
          state.units == 2);
