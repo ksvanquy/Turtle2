@@ -287,7 +287,6 @@ bool SMCSubmitStructureEvent(
    const SSMCStructureEvent &event,
    const bool showSwing,
    const bool showInternal,
-   const bool presentOnly,
    const int swingWidth,
    const int swingFontSize,
    const int internalFontSize)
@@ -298,10 +297,8 @@ bool SMCSubmitStructureEvent(
 
    string kind = isInternal ? "INTERNAL" : "SWING";
    string tag = event.tag == SMC_TAG_CHOCH ? "CHOCH" : "BOS";
-   string stem = presentOnly
-                 ? StringFormat("%s_%s_PRESENT", prefix, kind)
-                 : StringFormat("%s_%s_%04d_%s", prefix,
-                                kind, event.id, tag);
+   string stem = StringFormat("%s_%s_%04d_%s", prefix,
+                              kind, event.id, tag);
    color eventColor = event.bias > 0 ? C'8,153,129' : C'242,54,69';
 
    string lineName = stem + "_LN";
@@ -577,7 +574,6 @@ public:
 
    bool RefreshEvents(const bool showSwing,
                       const bool showInternal,
-                      const bool presentOnly,
                       const int swingWidth,
                       const int swingFontSize,
                       const int internalFontSize)
@@ -585,45 +581,31 @@ public:
       if(!m_initialized)
          return false;
       int pendingCount=ArraySize(m_pendingEvents);
-      if(presentOnly)
+      int eventCount=ArraySize(m_historicalEvents);
+      int startIndex=m_renderAllHistorical
+                     ? MathMax(0,eventCount-m_historicalEventLimit)
+                     : pendingCount>0 ? 0 : eventCount;
+      if(m_renderAllHistorical)
       {
-         for(int i=0;i<pendingCount;i++)
+         for(int i=startIndex;i<eventCount;i++)
          {
-            if(!SMCSubmitStructureEvent(m_drawingPrefix,m_pendingEvents[i],
-                  showSwing,showInternal,true,
+            if(!SMCSubmitStructureEvent(m_drawingPrefix,
+                  m_historicalEvents[i],
+                  showSwing,showInternal,
                   swingWidth,swingFontSize,internalFontSize))
                return false;
          }
       }
       else
       {
-         int eventCount=ArraySize(m_historicalEvents);
-         int startIndex=m_renderAllHistorical
-                        ? MathMax(0,eventCount-m_historicalEventLimit)
-                        : pendingCount>0 ? 0 : eventCount;
-         if(m_renderAllHistorical)
+         for(int i=0;i<pendingCount;i++)
          {
-            for(int i=startIndex;i<eventCount;i++)
-            {
-               if(!SMCSubmitStructureEvent(m_drawingPrefix,
-                     m_historicalEvents[i],
-                     showSwing,showInternal,false,
-                     swingWidth,swingFontSize,internalFontSize))
-                  return false;
-            }
+            if(!SMCSubmitStructureEvent(m_drawingPrefix,
+                  m_pendingEvents[i],
+                  showSwing,showInternal,
+                  swingWidth,swingFontSize,internalFontSize))
+               return false;
          }
-         else
-         {
-            for(int i=0;i<pendingCount;i++)
-            {
-               if(!SMCSubmitStructureEvent(m_drawingPrefix,
-                     m_pendingEvents[i],
-                     showSwing,showInternal,false,
-                     swingWidth,swingFontSize,internalFontSize))
-                  return false;
-            }
-         }
-
       }
       m_renderAllHistorical=false;
       return ArrayResize(m_pendingEvents,0)==0;
@@ -649,12 +631,6 @@ public:
 
 };
 
-enum ENUM_MARKET_STRUCTURE_DISPLAY_MODE
-{
-   HISTORICAL,
-   PRESENT
-};
-
 input int  InpSwingLength      = 50;    // Swing Length (bars)
 input int  InpInternalLength   = 5;     // Internal Length (bars)
 input bool InpShowSwing        = true;  // Show Swing BOS / CHoCH
@@ -662,7 +638,6 @@ input bool InpShowInternal     = true; // Show Internal BOS / CHoCH
 input int  InpSwingWidth       = 1;     // Swing Line Width (1-3)
 input int  InpSwingFontSize    = 8;     // Swing BOS / CHoCH Font Size
 input int  InpInternalFontSize = 7;     // Internal BOS / CHoCH Font Size
-input ENUM_MARKET_STRUCTURE_DISPLAY_MODE InpDisplayMode = HISTORICAL; // HISTORICAL / PRESENT
 input int  InpMaxHistoricalEvents = 50; // Max historical BOS/CHoCH objects
 input int  InpMaxFullRecalcBars = 5000; // Limit full recalculation work
 
@@ -740,7 +715,6 @@ int OnCalculate(const int rates_total,
          startIndex = 0;
    }
 
-   bool presentOnly = InpDisplayMode == PRESENT;
    for(int index = startIndex; index >= 0; index--)
    {
       int swingBias = 0;
@@ -759,7 +733,7 @@ int OnCalculate(const int rates_total,
    }
 
    bool eventsSubmitted = g_smcRuntime.RefreshEvents(
-      InpShowSwing, InpShowInternal, presentOnly,
+      InpShowSwing, InpShowInternal,
       InpSwingWidth, InpSwingFontSize, InpInternalFontSize);
    if(!eventsSubmitted)
       Print("MarketStructure: unable to register structure drawings");
