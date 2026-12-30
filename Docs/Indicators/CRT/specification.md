@@ -14,14 +14,14 @@ Implementation chuẩn của đặc tả này là `Indicators/CRT/CRT.mq5`.
 | Thuộc tính | Giá trị |
 |---|---|
 | Document | CRT Software Requirements Specification |
-| Specification revision | `1.4` |
+| Specification revision | `1.6` |
 | Implementation | `Indicators/CRT/CRT.mq5` |
-| Implementation property version | `1.10` |
+| Implementation property version | `1.12` |
 | Audit date | `2026-12-30` |
 | Audit baseline | [SoftwareRequirementsSpecification.md](../../SoftwareRequirementsSpecification.md) |
 | Document status | `Approved baseline for implementation and verification` |
 | Requirement language | RFC 2119-style SHALL/MUST/SHOULD/MAY |
-| Baseline approval | User confirmation, `2026-12-30`; revision 1.4 clarifies coverage status and test boundaries without changing CRT behavior |
+| Baseline approval | User confirmation, `2026-12-30`; revision 1.6 defines five CISD setup filter modes and preserves calculation behavior |
 
 Đặc tả SHALL được đồng bộ revision khi requirement, implementation hoặc test
 contract thay đổi. Implementation property version SHALL NOT được dùng thay
@@ -36,10 +36,12 @@ revision của tài liệu.
 | `1.2` | `2026-12-30` | Chốt yêu cầu kỹ thuật của revision 1.1; thêm quyết định baseline và kiểm soát thay đổi. |
 | `1.3` | `2026-12-30` | Tách coverage theo từng test case, requirement, expected result và evidence status; làm rõ lookback hiện hành, không đổi thuật toán CRT. |
 | `1.4` | `2026-12-30` | Bổ sung trạng thái `Unmapped`, tách test biên CISD và từng kiểm tra chart, định danh requirement drawing; không đổi hành vi CRT. |
+| `1.5` | `2026-12-30` | Đổi CISD Setup Filter thành enum 4 mode; xác định membership từng mode và ràng buộc filter chỉ tác động drawing. |
+| `1.6` | `2026-12-30` | Bổ sung mode `CISD_SETUP_INVALID`, test membership và diagnostic count INVALID; COMBINE vẫn bao gồm mọi state. |
 
 ### 1.2 Baseline control
 
-- `CRT-BASELINE-001`: Revision `1.4` SHALL là baseline được dùng để triển khai
+- `CRT-BASELINE-001`: Revision `1.6` SHALL là baseline được dùng để triển khai
   và đánh giá implementation CRT.
 - `CRT-BASELINE-002`: Implementation SHALL conform to normative requirements
   trong baseline này hoặc ghi deviation có ID, lý do và trạng thái approval.
@@ -187,6 +189,8 @@ Phạm vi ID:
   trong scan hoặc lifecycle.
 - `CRT-CFG-008`: Giá trị input mặc định SHALL khớp chính xác bảng input mặc định
   tại mục 4.2.
+- `CRT-CFG-009`: `cisd_setup_filter` SHALL là một trong năm giá trị enum được
+  định nghĩa; giá trị ngoài enum SHALL làm ConfigBuilder reject config.
 
 ### 4.1 Cặp timeframe
 
@@ -208,6 +212,7 @@ Phạm vi ID:
 - `max_eval_patterns >= 0`.
 - `max_draw_patterns >= 1`.
 - `cisd_lookback >= 1`.
+- `cisd_setup_filter` SHALL là một trong năm giá trị enum hợp lệ.
 
 Các giá trị scan không hợp lệ phải được chuẩn hóa trước khi kiểm tra:
 
@@ -230,7 +235,7 @@ Các giá trị scan không hợp lệ phải được chuẩn hóa trước khi
 | `InpHideFinished` | `false` |
 | `InpShowCISD` | `true` |
 | `InpCISDLookback` | `48` |
-| `InpCISDSetupFilter` | `true` |
+| `InpCISDSetupFilter` | `CISD_SETUP_WITH_CISD` |
 | `InpShowLabels` | `true` |
 | `InpShowLevelLabels` | `false` |
 | `InpShowC1HOnLTF` | `true` |
@@ -288,6 +293,20 @@ chart object tạo ra.
 - `CRT-RUNTIME-008`: Drawing quota SHALL được kiểm tra trước mỗi pattern draw.
 - `CRT-RUNTIME-009`: Display-only flags SHALL NOT alter detection/evaluation
   results or scan quotas.
+- `CRT-RUNTIME-010`: CISD Setup Filter SHALL được áp dụng sau successful
+  Evaluation và SHALL NOT làm giảm `accepted`, `evaluated` hoặc số lần tải LTF.
+- `CRT-RUNTIME-011`: `CISD_SETUP_WITH_CISD` SHALL match `cisd.found=true`,
+  bất kể lifecycle state sau đó.
+- `CRT-RUNTIME-012`: `CISD_SETUP_VALID` SHALL match duy nhất `pattern.state=CRT_VALID`.
+- `CRT-RUNTIME-013`: `CISD_SETUP_EXPIRED` SHALL match duy nhất
+  `pattern.state=CRT_EXPIRED`.
+- `CRT-RUNTIME-014`: `CISD_SETUP_COMBINE` SHALL match mọi pattern đã evaluated;
+  bias, `InpHideFinished` và draw quota SHALL vẫn được áp dụng độc lập.
+- `CRT-RUNTIME-015`: Thay CISD Setup Filter SHALL NOT thay đổi detection,
+  CISD/lifecycle calculation hoặc lifecycle state; chỉ tập pattern gửi tới
+  DrawingAdapter và kết quả drawing mới được phép khác.
+- `CRT-RUNTIME-016`: `CISD_SETUP_INVALID` SHALL match duy nhất
+  `pattern.state=CRT_INVALID`.
 
 ## 6. Nhận diện C1/C2
 
@@ -562,10 +581,27 @@ Bias filter chỉ ảnh hưởng drawing, không làm giảm evaluation quota.
 
 ### 9.2 CISD setup filter
 
-- `InpCISDSetupFilter=true`: chỉ vẽ pattern có `cisd.found=true`.
-- `InpCISDSetupFilter=false`: chỉ vẽ pattern chưa có CISD.
+- `CISD_SETUP_WITH_CISD`: chỉ vẽ pattern có `cisd.found=true`; CISD đã xác nhận
+  vẫn thuộc mode này nếu lifecycle sau đó chuyển sang TP1, TP2, INVALID hoặc EXPIRED.
+- `CISD_SETUP_VALID`: chỉ vẽ pattern có state chính xác `CRT_VALID`.
+- `CISD_SETUP_EXPIRED`: chỉ vẽ pattern có state chính xác `CRT_EXPIRED`.
+- `CISD_SETUP_INVALID`: chỉ vẽ pattern có state chính xác `CRT_INVALID`.
+- `CISD_SETUP_COMBINE`: cho phép mọi evaluated pattern, bất kể CISD hoặc lifecycle state.
 
-Khi `InpShowCISD=false`, tất cả pattern được xem là chưa có CISD.
+Khi `InpShowCISD=false`, CISD không được xác nhận; mode `CISD_SETUP_WITH_CISD`
+do đó không vẽ pattern nào.
+
+Filter được áp dụng sau khi Evaluation hoàn tất và sau khi tăng `accepted`/
+`evaluated`. Nó chỉ quyết định pattern có được đưa tiếp tới drawing hay không;
+không thay đổi detection, CISD calculation, lifecycle, trạng thái pattern, LTF
+data load, evaluation/drawing quota hoặc stats `accepted`/`evaluated`. Drawing
+quota vẫn chỉ tính các pattern vượt qua filter và các filter hiển thị khác.
+`InpHideFinished` vẫn có hiệu lực sau CISD Setup Filter và có thể ẩn INVALID,
+EXPIRED hoặc TP2 ngay cả trong mode COMBINE.
+
+Debug Journal ghi `mode`, số pattern được evaluate ở state VALID, số confirmed
+CISD, số EXPIRED, số INVALID và số pattern match filter. Các counts này chỉ
+phục vụ chẩn đoán, không tham gia quyết định calculation.
 
 ### 9.3 Finished pattern filter
 
@@ -749,7 +785,7 @@ Không module nào được phép:
 | `hide_finished` | bool | true/false |
 | `show_cisd` | bool | true/false |
 | `cisd_lookback` | int | >= 1 |
-| `cisd_setup_filter` | bool | true/false |
+| `cisd_setup_filter` | `ENUM_CRT_CISD_SETUP_FILTER` | `CISD_SETUP_WITH_CISD`, `CISD_SETUP_VALID`, `CISD_SETUP_EXPIRED`, `CISD_SETUP_INVALID`, `CISD_SETUP_COMBINE` |
 | `show_labels` | bool | true/false |
 | `show_level_labels` | bool | true/false |
 | `show_c1h_on_ltf` | bool | true/false |
@@ -886,15 +922,31 @@ Phiên bản CRT được coi là đạt khi:
 - Wildcard như `CRT-CISD-*` SHALL NOT được dùng làm bằng chứng thay cho danh
   sách test/requirement chính xác.
 
-### 15.2 Coverage tự động đã chạy
+### 15.2 Coverage tự động đã chạy (evidence revision 1.5)
 
-Evidence source: Journal `CRT_UnitTests.mq5`, `45 passed, 0 failed`, timestamp
-`2026-12-30 09:02:13`. Tên assertion dưới đây khớp tên in ra trong Journal.
+Evidence source: Journal `CRT_UnitTests.mq5`, `58 passed, 0 failed`, timestamp
+`2026-12-30 09:34:24`, summary `spec_revision=1.5`,
+`implementation_version=1.11`. Đây là evidence lịch sử cho baseline bốn mode,
+không phải verification cho revision 1.6/mode INVALID. Assertion PASS khớp tên
+trong Journal; các dòng `Historical PASS; superseded` chỉ thuộc run boolean
+filter trước đó.
 
 | Test assertion | Requirement được cover | Kết quả | Điều assertion chứng minh |
 |---|---|---|---|
 | `CRT_UnitTests_indicator_ltf_display_defaults_are_enabled` | `CRT-CFG-008`, `CRT-DRAW-005` | PASS | Ba cờ hiển thị LTF mặc định bật. |
-| `CRT_UnitTests_cisd_setup_filter_defaults_to_with_cisd` | `CRT-CFG-008`, `CRT-RUNTIME-006` | PASS | CISD setup filter mặc định bật. |
+| `CRT_UnitTests_cisd_setup_filter_defaults_to_with_cisd` | — | Historical PASS; superseded | Assertion cũ chỉ kiểm tra boolean `true`; không xác minh enum mặc định và các mode enum. |
+| `CRT_UnitTests_cisd_setup_filter_enum_defaults_to_with_cisd` | `CRT-CFG-008` | PASS | Enum mặc định đúng `CISD_SETUP_WITH_CISD`. |
+| `CRT_UnitTests_cisd_filter_modes_reach_config` | `CRT-CFG-009` | Historical PASS; partial | Run revision 1.5 xác minh bốn mode khi đó; chưa xác minh mode INVALID mới. |
+| `CRT_UnitTests_invalid_cisd_filter_mode_rejected` | `CRT-CFG-009` | PASS (revision 1.5) | Enum ngoài miền (0 và 99) bị reject; miền hợp lệ revision 1.6 cần run lại. |
+| `CRT_UnitTests_cisd_filter_with_cisd_uses_confirmation` | `CRT-RUNTIME-011` | PASS | `cisd.found=true` vẫn match khi lifecycle đã EXPIRED. |
+| `CRT_UnitTests_cisd_filter_with_cisd_rejects_unconfirmed` | `CRT-RUNTIME-011` | PASS | `cisd.found=false` không match mode có CISD. |
+| `CRT_UnitTests_cisd_filter_valid_matches_exact_state` | `CRT-RUNTIME-012` | PASS | State CRT_VALID match. |
+| `CRT_UnitTests_cisd_filter_valid_excludes_other_states` | `CRT-RUNTIME-012` | PASS | State CRT_CISD không match mode VALID. |
+| `CRT_UnitTests_cisd_filter_expired_matches_exact_state` | `CRT-RUNTIME-013` | PASS | State CRT_EXPIRED match. |
+| `CRT_UnitTests_cisd_filter_expired_excludes_other_states` | `CRT-RUNTIME-013` | PASS | State CRT_INVALID không match mode EXPIRED. |
+| `CRT_UnitTests_cisd_filter_invalid_matches_exact_state` | `CRT-RUNTIME-016` | Not covered | Test mới trong revision 1.6; chưa có Journal evidence. |
+| `CRT_UnitTests_cisd_filter_invalid_excludes_other_states` | `CRT-RUNTIME-016` | Not covered | Test mới trong revision 1.6; chưa có Journal evidence. |
+| `CRT_UnitTests_cisd_filter_combine_includes_all_states` | `CRT-RUNTIME-014` | PASS | Sáu lifecycle states match với `cisd.found` true và false. |
 | `CRT_UnitTests_bias_filter_defaults_to_combine` | `CRT-CFG-008`, `CRT-RUNTIME-006` | PASS | Bias mặc định là COMBINE. |
 | `CRT_UnitTests_level_labels_default_to_disabled` | `CRT-CFG-008`, `CRT-DRAW-007` | PASS | Level labels mặc định tắt. |
 | `CRT_UnitTests_expiration_does_not_trigger_before_boundary` | `CRT-LIFE-T01` | PASS | Không expire trước boundary. |
@@ -927,17 +979,26 @@ Evidence source: Journal `CRT_UnitTests.mq5`, `45 passed, 0 failed`, timestamp
 | `CRT_UnitTests_evaluated_patterns_reach_fake_provider` | `CRT-RUNTIME-003` | PASS | Mỗi evaluated pattern gọi fake LTF provider. |
 | `CRT_UnitTests_default_ltf_display_flags_are_enabled` | `CRT-DRAW-005`, `CRT-DRAW-007` | PASS | Runtime truyền flags hiển thị mặc định. |
 | `CRT_UnitTests_level_label_setting_reaches_runtime` | `CRT-DRAW-007` | PASS | Runtime truyền level-label option. |
-| `CRT_UnitTests_cisd_setup_filter_reaches_runtime` | `CRT-RUNTIME-006` | PASS | Runtime truyền CISD filter configuration. |
+| `CRT_UnitTests_cisd_setup_filter_reaches_runtime` | — | Historical PASS; superseded | Assertion cũ chỉ truyền boolean; không xác minh enum mapping của revision 1.5. |
+| `CRT_UnitTests_cisd_setup_filter_enum_reaches_runtime` | `CRT-CFG-009` | PASS | Runtime/DrawingAdapter nhận mode COMBINE. |
 | `CRT_UnitTests_bias_filter_reaches_runtime` | `CRT-RUNTIME-006` | PASS | Runtime truyền bias filter configuration. |
 | `CRT_UnitTests_runtime_redraw_uses_drawing_adapter` | `CRT-DRAW-009` | PASS | Deinitialize gọi drawing redraw. |
 | `CRT_UnitTests_runtime_initializes_with_ltf_lines_disabled` | `CRT-RUNTIME-001`, `CRT-DRAW-005` | PASS | Runtime init khi LTF line flags tắt. |
 | `CRT_UnitTests_ltf_display_flags_do_not_change_eval_or_draw_quota` | `CRT-RUNTIME-009` | PASS | Thay display flags không đổi evaluation/draw quota trong fixture. |
 | `CRT_UnitTests_disabled_ltf_flags_reach_drawing_adapter` | `CRT-DRAW-005`, `CRT-DRAW-007` | PASS | Adapter nhận các flag LTF đã tắt. |
 | `CRT_UnitTests_level_labels_can_be_enabled` | `CRT-DRAW-007` | PASS | Adapter nhận level-label bật. |
-| `CRT_UnitTests_runtime_initializes_with_cisd_draw_filter` | `CRT-RUNTIME-001`, `CRT-RUNTIME-006` | PASS | Runtime init với CISD draw filter. |
-| `CRT_UnitTests_cisd_filter_does_not_change_evaluation_quota` | `CRT-RUNTIME-006`, `CRT-RUNTIME-007` | PASS | CISD filter không giảm eval quota trong fixture. |
+| `CRT_UnitTests_runtime_initializes_with_cisd_draw_filter` | — | Historical PASS; superseded | Assertion cũ dùng bool; không xác minh enum input hiện tại. |
+| `CRT_UnitTests_cisd_filter_does_not_change_evaluation_quota` | — | Historical PASS; superseded | Assertion cũ dùng bool; không chứng minh calculation isolation cho các enum mode. |
+| `CRT_UnitTests_runtime_initializes_with_cisd_enum_filter` | `CRT-CFG-009`, `CRT-RUNTIME-010` | PASS | Runtime khởi tạo với mode có CISD. |
+| `CRT_UnitTests_cisd_enum_filter_does_not_change_evaluation_quota` | `CRT-RUNTIME-010`, `CRT-RUNTIME-015` | PASS | Evaluation vẫn chạy khi mode có CISD nhưng CISD detection tắt. |
 | `CRT_UnitTests_runtime_initializes_with_down_bias` | `CRT-RUNTIME-001`, `CRT-RUNTIME-006` | PASS | Runtime init với DOWN bias. |
 | `CRT_UnitTests_down_bias_excludes_bullish_draws_only` | `CRT-RUNTIME-003`, `CRT-RUNTIME-006` | PASS | DOWN bias loại bullish draw, không dừng evaluation. |
+| `CRT_UnitTests_cisd_filter_with_cisd_preserves_calculation` | `CRT-RUNTIME-010`, `CRT-RUNTIME-015` | PASS | Counters calculation không đổi; mode không có CISD match vẽ 0. |
+| `CRT_UnitTests_cisd_filter_valid_preserves_calculation` | `CRT-RUNTIME-010`, `CRT-RUNTIME-015` | PASS | Counters không đổi; chỉ CRT_VALID được vẽ (`drawn=1`). |
+| `CRT_UnitTests_cisd_filter_expired_preserves_calculation` | `CRT-RUNTIME-010`, `CRT-RUNTIME-015` | PASS | Counters không đổi; fixture không có EXPIRED (`drawn=0`). |
+| `CRT_UnitTests_cisd_filter_combine_preserves_calculation` | `CRT-RUNTIME-010`, `CRT-RUNTIME-015` | PASS | Counters không đổi; mọi evaluated pattern được vẽ (`drawn=3`). |
+| `CRT_UnitTests_cisd_filter_invalid_preserves_calculation` | `CRT-RUNTIME-010`, `CRT-RUNTIME-015`, `CRT-RUNTIME-016` | Not covered | Assertion mới; cần xác minh INVALID filter chỉ đổi drawing, không đổi evaluation/lifecycle. |
+| `CRT_UnitTests_cisd_filter_five_modes_reach_config` | `CRT-CFG-009` | Not covered | Assertion mới kiểm tra đủ năm enum modes trong ConfigBuilder. |
 
 ### 15.3 Coverage còn thiếu hoặc chưa đủ bằng chứng
 
@@ -1030,6 +1091,8 @@ có expected result và requirement cụ thể.
 | `CRT-MANUAL-CHART-018` | `CRT-DRAW-003` | Gọi clear khi chart có object thuộc prefix CRT và prefix khác | Chỉ object thuộc prefix cấu hình bị xóa | Manual pending |
 | `CRT-MANUAL-CHART-019` | `CRT-DRAW-008` | Deinitialize indicator khi chart có object thuộc prefix CRT | Deinitialize xóa toàn bộ object theo prefix cấu hình | Manual pending |
 | `CRT-MANUAL-CHART-020` | `CRT-DRAW-009` | Theo dõi chart redraw sau deinitialize/clear | Chart redraw được request sau khi clear hoàn tất | Manual pending |
+| `CRT-MANUAL-CHART-021` | `CRT-RUNTIME-010`, `CRT-RUNTIME-011`, `CRT-RUNTIME-012`, `CRT-RUNTIME-013`, `CRT-RUNTIME-014`, `CRT-RUNTIME-015` | Trên cùng chart/data, giữ Bias=COMBINE và HideFinished=false; so COMBINE với VALID | VALID vẽ các setup nhãn CRT_VALID; `valid=matches`; accepted/evaluated giữ nguyên | Manual pending |
+| `CRT-MANUAL-CHART-022` | `CRT-RUNTIME-016` | Trên cùng chart/data, giữ Bias=COMBINE và HideFinished=false; chọn INVALID rồi COMBINE | INVALID chỉ vẽ setup state CRT_INVALID; diagnostic `invalid=matches`; accepted/evaluated giữ nguyên | Manual pending |
 
 - `CRT-TEST-001`: Mỗi normative requirement SHALL có test/verification row chính
   xác, hoặc SHALL mặc định là `Unmapped` cho tới khi row đó được thêm.
@@ -1083,8 +1146,9 @@ Audit này đánh giá chất lượng của Software Requirements Specification
 
 | Evidence | Trạng thái | Nhận xét |
 |---|---|---|
-| Lifecycle unit suite | `Verified` | Journal MT5 ghi các lifecycle assertion PASS trong suite 45 PASS, 0 FAIL. |
-| Runtime/filter/drawing unit suite | `Verified` | PASS cho quota, hide-finished, CISD filter, bias và display flags. |
+| Lifecycle unit suite | `Verified` | Journal MT5 của revision 1.5 ghi lifecycle assertions PASS trong suite 58 PASS, 0 FAIL. |
+| Runtime/filter/drawing unit suite | `Partially Verified` | Unit suite revision 1.5 xác minh bốn enum modes và calculation invariance; mode INVALID revision 1.6 chưa chạy; chart behavior cần evidence terminal riêng. |
+| CISD Setup Filter revision 1.6 | `Partially Verified` | Bốn mode cũ có evidence unit revision 1.5; membership/invariance/config cho INVALID và chart report vẫn pending. |
 | OHLC contract | `Partially Verified` | PASS length mismatch, impossible OHLC, duplicate timestamp, HTF descending; chưa có test cho mọi invalid-time/NaN/LTF-order boundary. |
 | Detection | `Partially Verified` | PASS candidate bullish/bearish và invalid data rejection; chưa có exhaustive boundary matrix. |
 | CISD algorithm | `Partially Verified` | PASS bullish/bearish trigger, equal extreme, non-overwrite, C3 boundary và lookback; chưa có fixture riêng cho mọi leg/fallback/tie boundary. |
@@ -1096,18 +1160,21 @@ Audit này đánh giá chất lượng của Software Requirements Specification
 | Thuộc tính | Giá trị |
 |---|---|
 | Test script | `CRT_UnitTests.mq5` |
-| Journal timestamp | `2026-12-30 09:02:13` |
-| Specification revision in test summary | `1.1` |
-| Current baseline revision | `1.4` |
-| Implementation property version | `1.10` |
-| Result | `45 passed, 0 failed` |
-| Conformance summary | `CRT_CONFORMANCE_SUMMARY spec_revision=1.1 implementation_version=1.10 passed=45 failed=0` |
+| Journal timestamp | `2026-12-30 09:34:24` |
+| Specification revision in test summary | `1.5` |
+| Current baseline revision | `1.6` |
+| Implementation property version | `1.11` |
+| Result | `58 passed, 0 failed` |
+| Conformance summary | `CRT_CONFORMANCE_SUMMARY spec_revision=1.5 implementation_version=1.11 passed=58 failed=0` |
 
-Revisions 1.3 and 1.4 disaggregate traceability, make the lookback count
-convention explicit, and distinguish unmapped requirements from planned tests;
-this run predates those documentation updates. The 45/0 result verifies only
-the concrete assertions listed in section 15.2, not every requirement now
-linked to those assertions.
+Run 58/0 verifies the automated assertions in section 15.2 that were present
+for revision 1.5, including its four filter modes and calculation isolation on
+deterministic fake data. It does not verify the new INVALID mode, its ConfigBuilder
+acceptance or its calculation-isolation assertion in revision 1.6. The older
+45/0 run (`2026-12-30 09:02:13`, spec 1.1, implementation 1.10) predates the enum
+change and remains historical only. Neither unit run verifies the reported
+real-chart case where mode VALID appears empty; that requires the indicator's
+`CISD setup filter` diagnostic line.
 
 Các assertion mới xuất hiện trong Journal gồm:
 
@@ -1128,8 +1195,10 @@ Các assertion mới xuất hiện trong Journal gồm:
 
 - Log cũ `31 passed, 0 failed` (trước khi thêm assertion conformance) SHALL NOT
   được dùng làm bằng chứng cho toàn bộ nhóm OHLC, CISD hoặc determinism.
-- Log 45/0 SHALL được dùng làm evidence cho các assertion liệt kê ở trên, không
+- Log 58/0 SHALL được dùng làm evidence cho các assertion liệt kê ở trên, không
   tự động xác minh toàn bộ requirement cùng nhóm.
+- Log 45/0 implementation 1.10 SHALL chỉ được giữ làm historical evidence cho
+  các assertion phù hợp; không chứng minh enum modes của revision 1.5.
 - Evidence hiện tại SHALL được ghi là `Baseline unit conformance`,
   không phải `Industry-ready implementation conformance`.
 - Từng dòng trong coverage matrix SHALL chỉ chuyển sang `Verified` sau khi log

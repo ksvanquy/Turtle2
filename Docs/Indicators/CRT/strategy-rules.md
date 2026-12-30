@@ -32,7 +32,7 @@ Chart cần chạy trên HTF hoặc LTF đã chọn để Runtime đi vào scan/
 | `InpHideFinished` | `false` | Ẩn INVALID, EXPIRED, TP2 sau khi evaluation hoàn tất. |
 | `InpShowCISD` | `true` | Bật/tắt CISD detection, không chỉ bật/tắt đường CISD. |
 | `InpCISDLookback` | `48` | Giới hạn tìm CISD theo LTF bars. |
-| `InpCISDSetupFilter` | `true` | `true` chỉ vẽ setup có CISD; `false` chỉ vẽ setup chưa có CISD. |
+| `InpCISDSetupFilter` | `CISD_SETUP_WITH_CISD` | Chọn một trong năm tập setup được phép vẽ: có CISD, VALID, EXPIRED, INVALID hoặc COMBINE. |
 | `InpShowLabels` | `true` | Master switch cho text labels. |
 | `InpShowLevelLabels` | `false` | Bật nhãn C1H/C1L/EQ và các tag TP1/TP2. |
 | `InpShowC1HOnLTF` | `true` | Hiện đường C1H trên LTF. |
@@ -58,10 +58,17 @@ Chart cần chạy trên HTF hoặc LTF đã chọn để Runtime đi vào scan/
   leg reference level; trigger bullish là LTF close vượt lên level, bearish là
   close xuống dưới level.
 - Tìm kiếm bị giới hạn bởi `InpCISDLookback` LTF bars và C3 boundary nếu có.
-- `InpCISDSetupFilter=true` chỉ cho vẽ setup đã có CISD; `false` chỉ cho vẽ
-  setup chưa có CISD. Bộ lọc không thay đổi số pattern được đánh giá.
+- `CISD_SETUP_WITH_CISD` chỉ cho vẽ setup đã xác nhận CISD (`cisd.found=true`),
+  kể cả khi lifecycle sau đó chuyển sang TP1/TP2/INVALID/EXPIRED.
+- `CISD_SETUP_VALID` chỉ cho vẽ state chính xác `CRT_VALID`.
+- `CISD_SETUP_EXPIRED` chỉ cho vẽ state chính xác `CRT_EXPIRED`.
+- `CISD_SETUP_INVALID` chỉ cho vẽ state chính xác `CRT_INVALID`.
+- `CISD_SETUP_COMBINE` cho phép mọi evaluated state.
+- Filter chỉ áp dụng sau evaluation. Các mode không thay đổi detection, CISD,
+  lifecycle, accepted/evaluated, số LTF loads hoặc calculation quotas; chỉ ảnh
+  hưởng pattern được gửi đi vẽ. `InpHideFinished`, bias và draw quota vẫn độc lập.
 - Nếu tắt `InpShowCISD`, detector không chạy; khi đó mọi pattern đều được xem
-  là chưa có CISD.
+  là chưa có CISD, nên mode `CISD_SETUP_WITH_CISD` không vẽ setup nào.
 - CISD level là mức xác nhận, không phải quy tắc Entry.
 
 ## Lifecycle và targets

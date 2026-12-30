@@ -24,6 +24,8 @@ Unit tests hiện bao phủ:
 - chuyển trạng thái CISD → TP1 → TP2;
 - fake dependencies, scan, eval/draw quota và `hide_finished`;
 - input defaults và truyền display/CISD/bias filters vào Runtime;
+- năm CISD setup filter modes, membership từng mode và invariance của accepted,
+  evaluated, LTF loads, hidden khi đổi mode;
 - tắt đường LTF không làm thay đổi evaluation/draw quota;
 - CISD filter không làm thay đổi evaluation quota;
 - bias DOWN loại bullish draws mà không dừng evaluation.
@@ -40,11 +42,17 @@ vị trí text thực tế.
    các filter hiển thị có thể khiến `drawn` nhỏ hơn `evaluated`.
 4. Trên LTF, bật/tắt riêng C1H/C1L/EQ. Bật `InpShowLevelLabels` để kiểm tra nhãn
    `C1H`, `C1L`, `EQ / TP1` và tag TP2. `InpShowLabels` cũng cần bật.
-5. Chọn từng `InpBiasFilter` (UP, DOWN, COMBINE) và CISD filter; xác nhận chỉ
-   pattern phù hợp được vẽ, còn evaluation vẫn chạy.
-6. Kiểm tra CISD line/label, SL, trạng thái TP/invalid/expired và
+5. Chọn từng `InpBiasFilter` (UP, DOWN, COMBINE) và CISD Setup Filter
+   (`CISD_SETUP_WITH_CISD`, `CISD_SETUP_VALID`, `CISD_SETUP_EXPIRED`,
+    `CISD_SETUP_INVALID`, `CISD_SETUP_COMBINE`). Xác nhận từng mode chỉ thay
+   pattern được vẽ, không thay accepted/evaluated, LTF loads hoặc lifecycle;
+   `InpHideFinished` vẫn áp dụng.
+6. Giữ `InpEnableDebugLog=true`; nếu mode không cho kết quả như mong đợi, gửi
+   Journal line `CISD setup filter` có `mode`, `valid`, `confirmed_cisd`,
+   `expired`, `invalid` và `matches`.
+7. Kiểm tra CISD line/label, SL, trạng thái TP/invalid/expired và
    `InpHideFinished`.
-7. Xác nhận không có log `[CRT MVP] ObjectCreate failed` khi adapter tạo line
+8. Xác nhận không có log `[CRT MVP] ObjectCreate failed` khi adapter tạo line
    và text trên chart.
 
 Compile thành công không thay thế các kiểm tra hiển thị trên chart. Unit test

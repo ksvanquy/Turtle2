@@ -3,7 +3,7 @@
 //| Single-file library architecture                                   |
 //+------------------------------------------------------------------+
 #property copyright "CRT MVP"
-#property version   "1.10"
+#property version   "1.14"
 #ifndef CRT_UNIT_TEST
 #property indicator_chart_window
 #property indicator_buffers 0
@@ -50,6 +50,14 @@ enum ENUM_CRT_BIAS_FILTER
    COMBINE
   };
 
+enum ENUM_CRT_CISD_SETUP_FILTER
+  {
+   CISD_SETUP_WITH_CISD = 1,
+   CISD_SETUP_EXPIRED = 3,
+   CISD_SETUP_INVALID = 4,
+   CISD_SETUP_COMBINE = 5
+  };
+
 enum ENUM_CRT_STATE
   {
    CRT_VALID = 0,
@@ -75,8 +83,7 @@ input bool                  InpHideFinished = false;
 input group "=== CISD ==="
 input bool InpShowCISD     = true;
 input int  InpCISDLookback = 48;
-// true: vẽ setup có CISD; false: vẽ setup chưa có CISD.
-input bool InpCISDSetupFilter = true;
+input ENUM_CRT_CISD_SETUP_FILTER InpCISDSetupFilter = CISD_SETUP_WITH_CISD;
 
 input group "=== Display & Debug ==="
 input bool   InpShowLabels     = true;
@@ -100,7 +107,7 @@ struct SCRTConfig
    bool hide_finished;
    bool show_cisd;
    int cisd_lookback;
-   bool cisd_setup_filter;
+   ENUM_CRT_CISD_SETUP_FILTER cisd_setup_filter;
    bool show_labels;
    bool show_level_labels;
    bool show_c1h_on_ltf;
@@ -122,7 +129,7 @@ struct SCRTRawInputs
    bool hide_finished;
    bool show_cisd;
    int cisd_lookback;
-   bool cisd_setup_filter;
+   ENUM_CRT_CISD_SETUP_FILTER cisd_setup_filter;
    bool show_labels;
    bool show_level_labels;
    bool show_c1h_on_ltf;
@@ -154,6 +161,40 @@ struct SCISD
    datetime trigger_time;
    double level;
   };
+
+bool MatchesCISDSetupFilter(const ENUM_CRT_CISD_SETUP_FILTER filter,
+                            const SCRTPattern &pattern,
+                            const SCISD &cisd)
+  {
+   switch(filter)
+     {
+      case CISD_SETUP_WITH_CISD:
+         return cisd.found;
+      case CISD_SETUP_EXPIRED:
+         return pattern.state==CRT_EXPIRED;
+      case CISD_SETUP_INVALID:
+         return pattern.state==CRT_INVALID;
+      case CISD_SETUP_COMBINE:
+         return true;
+     }
+   return false;
+  }
+
+string CISDSetupFilterName(const ENUM_CRT_CISD_SETUP_FILTER filter)
+  {
+   switch(filter)
+     {
+      case CISD_SETUP_WITH_CISD:
+         return "WITH_CISD";
+      case CISD_SETUP_EXPIRED:
+         return "EXPIRED";
+      case CISD_SETUP_INVALID:
+         return "INVALID";
+      case CISD_SETUP_COMBINE:
+         return "COMBINE";
+     }
+   return "INVALID";
+  }
 
 struct SCISDSearchState
   {
@@ -215,6 +256,11 @@ private:
          cfg.max_draw_patterns<1)
          return false;
       if(cfg.cisd_lookback<1)
+         return false;
+      if(cfg.cisd_setup_filter!=CISD_SETUP_WITH_CISD &&
+         cfg.cisd_setup_filter!=CISD_SETUP_EXPIRED &&
+         cfg.cisd_setup_filter!=CISD_SETUP_INVALID &&
+         cfg.cisd_setup_filter!=CISD_SETUP_COMBINE)
          return false;
       return true;
      }
@@ -1135,6 +1181,7 @@ private:
    ENUM_TIMEFRAMES         m_chartPeriod;
    datetime                m_lastHTF;
    datetime                m_lastLTF;
+   int                     m_lastRatesTotal;
    bool                    m_dataIncomplete;
    bool                    m_initialized;
 
@@ -1146,13 +1193,17 @@ private:
 
    bool ShouldUpdate(const datetime current_htf,
                      const datetime current_ltf,
+                     const int rates_total,
                      const int prev_calculated) const
      {
       if(current_htf<=0 || current_ltf<=0)
          return false;
-      if(prev_calculated<=0)
+      if(m_lastHTF==0 || m_lastLTF==0)
          return true;
-      return current_htf!=m_lastHTF || current_ltf!=m_lastLTF;
+      if(current_htf!=m_lastHTF || current_ltf!=m_lastLTF)
+         return true;
+      // Avoid clearing and rebuilding unchanged chart objects on forced recalculation.
+      return prev_calculated<=0 && rates_total!=m_lastRatesTotal;
      }
 
 public:
@@ -1160,6 +1211,7 @@ public:
      {
       m_lastHTF=0;
       m_lastLTF=0;
+      m_lastRatesTotal=0;
       m_dataIncomplete=false;
       m_initialized=false;
       m_data=NULL;
@@ -1184,7 +1236,7 @@ public:
 
       if(!m_config.Build(raw,m_configValue))
         {
-         Print("[CRT MVP] Invalid timeframe configuration.");
+         Print("[CRT MVP] Invalid runtime configuration.");
          return false;
         }
 
@@ -1197,6 +1249,7 @@ public:
       m_drawing=drawing;
       m_lastHTF=0;
       m_lastLTF=0;
+      m_lastRatesTotal=0;
       m_dataIncomplete=false;
       m_initialized=true;
       Log("Initialized | HTF="+EnumToString(m_configValue.htf)+
@@ -1236,6 +1289,11 @@ public:
       int max_c2=available-2;
       bool draw_range=m_chartPeriod==m_configValue.htf;
       bool draw_setup=m_chartPeriod==m_configValue.ltf;
+      int valid_state_count=0;
+      int confirmed_cisd_count=0;
+      int expired_state_count=0;
+      int invalid_state_count=0;
+      int filter_match_count=0;
 
       for(int index=first_c2;
           (draw_range || draw_setup) &&
@@ -1259,7 +1317,19 @@ public:
             m_dataIncomplete=true;
          if(!evaluated)
             continue;
-         if(cisd.found!=m_configValue.cisd_setup_filter)
+         if(pattern.state==CRT_VALID)
+            valid_state_count++;
+         if(cisd.found)
+            confirmed_cisd_count++;
+         if(pattern.state==CRT_EXPIRED)
+            expired_state_count++;
+         if(pattern.state==CRT_INVALID)
+            invalid_state_count++;
+         bool filter_matches=MatchesCISDSetupFilter(
+            m_configValue.cisd_setup_filter,pattern,cisd);
+         if(filter_matches)
+            filter_match_count++;
+         else
             continue;
          if(m_configValue.bias_filter==UP && !pattern.bull)
             continue;
@@ -1281,6 +1351,13 @@ public:
             stats.drawn++;
            }
         }
+      Log("CISD setup filter | mode="+
+          CISDSetupFilterName(m_configValue.cisd_setup_filter)+
+          " | valid="+IntegerToString(valid_state_count)+
+          " | confirmed_cisd="+IntegerToString(confirmed_cisd_count)+
+          " | expired="+IntegerToString(expired_state_count)+
+          " | invalid="+IntegerToString(invalid_state_count)+
+          " | matches="+IntegerToString(filter_match_count));
       return true;
      }
 
@@ -1295,7 +1372,7 @@ public:
 
       datetime current_htf=m_data.BarTime(m_configValue.htf,0);
       datetime current_ltf=m_data.BarTime(m_configValue.ltf,0);
-      if(!ShouldUpdate(current_htf,current_ltf,prev_calculated))
+      if(!ShouldUpdate(current_htf,current_ltf,rates_total,prev_calculated))
          return (current_htf>0 && current_ltf>0) ? rates_total : 0;
 
       m_dataIncomplete=false;
@@ -1317,6 +1394,7 @@ public:
 
       m_lastHTF=current_htf;
       m_lastLTF=current_ltf;
+      m_lastRatesTotal=rates_total;
       if(CheckPointer(m_drawing)!=POINTER_INVALID)
          m_drawing.Redraw();
       return rates_total;

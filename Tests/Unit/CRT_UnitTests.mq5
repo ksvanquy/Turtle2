@@ -14,7 +14,7 @@ bool g_crtLastShowC1H=false;
 bool g_crtLastShowC1L=false;
 bool g_crtLastShowEQ=false;
 bool g_crtLastShowLevelLabels=true;
-bool g_crtLastCISDSetupFilter=true;
+ENUM_CRT_CISD_SETUP_FILTER g_crtLastCISDSetupFilter=CISD_SETUP_WITH_CISD;
 ENUM_CRT_BIAS_FILTER g_crtLastBiasFilter=COMBINE;
 
 void CheckCRT(const string name,const bool passed)
@@ -47,7 +47,7 @@ SCRTRawInputs MakeDefaultRawInputs()
    raw.hide_finished=false;
    raw.show_cisd=false;
    raw.cisd_lookback=48;
-   raw.cisd_setup_filter=false;
+   raw.cisd_setup_filter=CISD_SETUP_COMBINE;
    raw.show_labels=false;
    raw.show_level_labels=false;
    raw.show_c1h_on_ltf=true;
@@ -305,17 +305,165 @@ public:
      }
   };
 
+void RunCISDSetupFilterUnitTests()
+  {
+   SCRTPattern pattern;
+   SCISD cisd;
+   cisd.found=true;
+
+   pattern.state=CRT_EXPIRED;
+   CheckCRT("CRT_UnitTests_cisd_filter_with_cisd_uses_confirmation",
+            MatchesCISDSetupFilter(CISD_SETUP_WITH_CISD,pattern,cisd));
+   cisd.found=false;
+   CheckCRT("CRT_UnitTests_cisd_filter_with_cisd_rejects_unconfirmed",
+            !MatchesCISDSetupFilter(CISD_SETUP_WITH_CISD,pattern,cisd));
+
+   pattern.state=CRT_VALID;
+   CheckCRT("CRT_UnitTests_cisd_filter_valid_matches_exact_state",
+            MatchesCISDSetupFilter(CISD_SETUP_VALID,pattern,cisd));
+   pattern.state=CRT_CISD;
+   CheckCRT("CRT_UnitTests_cisd_filter_valid_excludes_other_states",
+            !MatchesCISDSetupFilter(CISD_SETUP_VALID,pattern,cisd));
+
+   pattern.state=CRT_EXPIRED;
+   CheckCRT("CRT_UnitTests_cisd_filter_expired_matches_exact_state",
+            MatchesCISDSetupFilter(CISD_SETUP_EXPIRED,pattern,cisd));
+   pattern.state=CRT_INVALID;
+   CheckCRT("CRT_UnitTests_cisd_filter_expired_excludes_other_states",
+            !MatchesCISDSetupFilter(CISD_SETUP_EXPIRED,pattern,cisd));
+   CheckCRT("CRT_UnitTests_cisd_filter_invalid_matches_exact_state",
+            MatchesCISDSetupFilter(CISD_SETUP_INVALID,pattern,cisd));
+   pattern.state=CRT_EXPIRED;
+   CheckCRT("CRT_UnitTests_cisd_filter_invalid_excludes_other_states",
+            !MatchesCISDSetupFilter(CISD_SETUP_INVALID,pattern,cisd));
+
+   ENUM_CRT_STATE states[6];
+   states[0]=CRT_VALID;
+   states[1]=CRT_CISD;
+   states[2]=CRT_TP1;
+   states[3]=CRT_TP2;
+   states[4]=CRT_INVALID;
+   states[5]=CRT_EXPIRED;
+   bool combine_includes_all=true;
+   for(int state_index=0;state_index<ArraySize(states);state_index++)
+     {
+      pattern.state=states[state_index];
+      cisd.found=(state_index%2)==0;
+      if(!MatchesCISDSetupFilter(CISD_SETUP_COMBINE,pattern,cisd))
+         combine_includes_all=false;
+     }
+   CheckCRT("CRT_UnitTests_cisd_filter_combine_includes_all_states",
+            combine_includes_all);
+
+   CCRTConfigBuilder builder;
+   SCRTRawInputs raw=MakeDefaultRawInputs();
+   SCRTConfig cfg;
+   ENUM_CRT_CISD_SETUP_FILTER modes[5];
+   modes[0]=CISD_SETUP_WITH_CISD;
+   modes[1]=CISD_SETUP_VALID;
+   modes[2]=CISD_SETUP_EXPIRED;
+   modes[3]=CISD_SETUP_INVALID;
+   modes[4]=CISD_SETUP_COMBINE;
+   bool all_modes_valid=true;
+   for(int i=0;i<ArraySize(modes);i++)
+     {
+      raw.cisd_setup_filter=modes[i];
+      if(!builder.Build(raw,cfg) || cfg.cisd_setup_filter!=modes[i])
+         all_modes_valid=false;
+     }
+   CheckCRT("CRT_UnitTests_cisd_filter_five_modes_reach_config",
+            all_modes_valid);
+
+   raw.cisd_setup_filter=(ENUM_CRT_CISD_SETUP_FILTER)0;
+   bool zero_mode_rejected=!builder.Build(raw,cfg);
+   raw.cisd_setup_filter=(ENUM_CRT_CISD_SETUP_FILTER)99;
+   CheckCRT("CRT_UnitTests_invalid_cisd_filter_mode_rejected",
+            zero_mode_rejected && !builder.Build(raw,cfg));
+  }
+
+void RunCISDSetupFilterRuntimeTests()
+  {
+   ENUM_CRT_CISD_SETUP_FILTER modes[5];
+   modes[0]=CISD_SETUP_WITH_CISD;
+   modes[1]=CISD_SETUP_VALID;
+   modes[2]=CISD_SETUP_EXPIRED;
+   modes[3]=CISD_SETUP_INVALID;
+   modes[4]=CISD_SETUP_COMBINE;
+   int expected_draws[5];
+   expected_draws[0]=0;
+   expected_draws[1]=1;
+   expected_draws[2]=0;
+   expected_draws[3]=0;
+   expected_draws[4]=3;
+
+   int baseline_accepted=-1;
+   int baseline_evaluated=-1;
+   int baseline_hidden=-1;
+   int baseline_ltf_loads=-1;
+   string mode_names[5];
+   mode_names[0]="with_cisd";
+   mode_names[1]="valid";
+   mode_names[2]="expired";
+   mode_names[3]="invalid";
+   mode_names[4]="combine";
+   for(int i=0;i<ArraySize(modes);i++)
+     {
+      SCRTRawInputs raw=MakeDefaultRawInputs();
+      raw.max_eval_patterns=3;
+      raw.max_draw_patterns=10;
+      raw.hide_finished=false;
+      raw.show_cisd=false;
+      raw.cisd_setup_filter=modes[i];
+
+      g_crtFakeLtfLoads=0;
+      g_crtFakeDrawCalls=0;
+      CFakeCRTDataProvider data;
+      data.Prepare();
+      CFakeCRTDrawingAdapter drawing;
+      CCRTRuntime runtime;
+      bool initialized=runtime.Initialize(
+         "CRT_FILTER_TEST",PERIOD_M15,GetPointer(data),GetPointer(drawing),raw);
+      SScanStats stats;
+      stats.accepted=-1;
+      stats.evaluated=-1;
+      stats.hidden=-1;
+      stats.drawn=-1;
+      bool scanned=initialized && runtime.Scan(stats);
+
+      if(i==0)
+        {
+         baseline_accepted=stats.accepted;
+         baseline_evaluated=stats.evaluated;
+         baseline_hidden=stats.hidden;
+         baseline_ltf_loads=g_crtFakeLtfLoads;
+        }
+
+      bool calculation_unchanged=scanned &&
+         stats.accepted==baseline_accepted &&
+         stats.evaluated==baseline_evaluated &&
+         stats.hidden==baseline_hidden &&
+         g_crtFakeLtfLoads==baseline_ltf_loads;
+      CheckCRT(StringFormat("CRT_UnitTests_cisd_filter_%s_preserves_calculation",
+                            mode_names[i]),
+               calculation_unchanged &&
+               stats.drawn==expected_draws[i] &&
+               g_crtFakeDrawCalls==expected_draws[i]);
+      if(initialized)
+         runtime.Deinitialize();
+     }
+  }
+
 void FinishCRTTests()
   {
-   PrintFormat("CRT_CONFORMANCE_SUMMARY spec_revision=1.1 implementation_version=1.10 passed=%d failed=%d",
+   PrintFormat("CRT_CONFORMANCE_SUMMARY spec_revision=1.6 implementation_version=1.12 passed=%d failed=%d",
                 g_crtTestsPassed,g_crtTestsFailed);
    if(g_crtLogHandle>=0)
       {
        FileWrite(g_crtLogHandle,
                  "SUMMARY",
                  g_crtTestsFailed==0 ? "PASS" : "FAIL",
-                 "spec_revision=1.1",
-                 "implementation_version=1.10",
+                 "spec_revision=1.6",
+                 "implementation_version=1.12",
                  "passed="+IntegerToString(g_crtTestsPassed),
                  "failed="+IntegerToString(g_crtTestsFailed));
        FileFlush(g_crtLogHandle);
@@ -338,7 +486,7 @@ void RunOHLCAndDetectionConformanceTests()
    raw.hide_finished=false;
    raw.show_cisd=true;
    raw.cisd_lookback=48;
-   raw.cisd_setup_filter=true;
+   raw.cisd_setup_filter=CISD_SETUP_WITH_CISD;
    raw.show_labels=true;
    raw.show_level_labels=false;
    raw.show_c1h_on_ltf=true;
@@ -637,12 +785,13 @@ void OnStart()
 
    CheckCRT("CRT_UnitTests_indicator_ltf_display_defaults_are_enabled",
             InpShowC1HOnLTF && InpShowC1LOnLTF && InpShowEQOnLTF);
-   CheckCRT("CRT_UnitTests_cisd_setup_filter_defaults_to_with_cisd",
-            InpCISDSetupFilter);
+   CheckCRT("CRT_UnitTests_cisd_setup_filter_enum_defaults_to_with_cisd",
+            InpCISDSetupFilter==CISD_SETUP_WITH_CISD);
    CheckCRT("CRT_UnitTests_bias_filter_defaults_to_combine",
             InpBiasFilter==COMBINE);
    CheckCRT("CRT_UnitTests_level_labels_default_to_disabled",
             !InpShowLevelLabels);
+   RunCISDSetupFilterUnitTests();
    RunLifecycleTests();
    RunOHLCAndDetectionConformanceTests();
    RunCISDAndDeterminismConformanceTests();
@@ -682,8 +831,8 @@ void OnStart()
             g_crtLastShowC1H && g_crtLastShowC1L && g_crtLastShowEQ);
    CheckCRT("CRT_UnitTests_level_label_setting_reaches_runtime",
             !g_crtLastShowLevelLabels);
-   CheckCRT("CRT_UnitTests_cisd_setup_filter_reaches_runtime",
-            !g_crtLastCISDSetupFilter);
+   CheckCRT("CRT_UnitTests_cisd_setup_filter_enum_reaches_runtime",
+            g_crtLastCISDSetupFilter==CISD_SETUP_COMBINE);
    CheckCRT("CRT_UnitTests_bias_filter_reaches_runtime",
             g_crtLastBiasFilter==COMBINE);
 
@@ -733,7 +882,7 @@ void OnStart()
    raw.show_c1l_on_ltf=true;
    raw.show_eq_on_ltf=true;
    raw.show_level_labels=false;
-   raw.cisd_setup_filter=true;
+   raw.cisd_setup_filter=CISD_SETUP_WITH_CISD;
    g_crtFakeLtfLoads=0;
    g_crtFakeDrawCalls=0;
    CFakeCRTDataProvider dataWithCisdFilter;
@@ -743,13 +892,13 @@ void OnStart()
    bool initializedWithCisdFilter=runtimeWithCisdFilter.Initialize(
       "CRT_TEST",PERIOD_M15,GetPointer(dataWithCisdFilter),
       GetPointer(drawingWithCisdFilter),raw);
-   CheckCRT("CRT_UnitTests_runtime_initializes_with_cisd_draw_filter",
+   CheckCRT("CRT_UnitTests_runtime_initializes_with_cisd_enum_filter",
             initializedWithCisdFilter);
    if(initializedWithCisdFilter)
      {
       SScanStats statsWithCisdFilter;
       bool scannedWithCisdFilter=runtimeWithCisdFilter.Scan(statsWithCisdFilter);
-      CheckCRT("CRT_UnitTests_cisd_filter_does_not_change_evaluation_quota",
+      CheckCRT("CRT_UnitTests_cisd_enum_filter_does_not_change_evaluation_quota",
                scannedWithCisdFilter &&
                statsWithCisdFilter.evaluated==evaluated_with_lines &&
                statsWithCisdFilter.drawn==0 &&
@@ -757,7 +906,7 @@ void OnStart()
       runtimeWithCisdFilter.Deinitialize();
      }
 
-   raw.cisd_setup_filter=false;
+   raw.cisd_setup_filter=CISD_SETUP_COMBINE;
    raw.bias_filter=DOWN;
    g_crtFakeLtfLoads=0;
    g_crtFakeDrawCalls=0;
@@ -782,5 +931,6 @@ void OnStart()
       runtimeWithDownBias.Deinitialize();
      }
 
+   RunCISDSetupFilterRuntimeTests();
    FinishCRTTests();
   }
