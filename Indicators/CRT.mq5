@@ -1002,6 +1002,29 @@ public:
   };
 
 // Adapter MT5 chuyển kết quả domain thành chart objects.
+string g_crtRenderedObjectNames[];
+bool g_crtRenderedObjectActive[];
+
+void MarkCRTRenderedObject(const string name)
+  {
+  int count=ArraySize(g_crtRenderedObjectNames);
+  for(int i=0;i<count;i++)
+    {
+     if(g_crtRenderedObjectNames[i]==name)
+       {
+        g_crtRenderedObjectActive[i]=true;
+        return;
+       }
+    }
+  int index=ArrayResize(g_crtRenderedObjectNames,count+1);
+  if(index!=count+1)
+     return;
+  if(ArrayResize(g_crtRenderedObjectActive,count+1)!=count+1)
+     return;
+  g_crtRenderedObjectNames[count]=name;
+  g_crtRenderedObjectActive[count]=true;
+  }
+
 class CCRTDrawingAdapter : public ICRTDrawingAdapter
   {
 private:
@@ -1034,18 +1057,26 @@ private:
                  const double price,const color clr,
                  const ENUM_LINE_STYLE style,const int width) const
      {
-      DeleteObject(name);
-      ResetLastError();
-      if(!ObjectCreate(0,name,OBJ_TREND,0,t1,price,t2,price))
+      bool created=(ObjectFind(0,name)>=0);
+      if(!created)
         {
-         LogObjectCreateFailure(name,"OBJ_TREND",GetLastError());
-         return;
+         ResetLastError();
+         if(!ObjectCreate(0,name,OBJ_TREND,0,t1,price,t2,price))
+           {
+            LogObjectCreateFailure(name,"OBJ_TREND",GetLastError());
+            return;
+           }
         }
       if(!VerifyObjectCreated(name,"OBJ_TREND"))
          return;
+      MarkCRTRenderedObject(name);
       ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
       ObjectSetInteger(0,name,OBJPROP_STYLE,style);
       ObjectSetInteger(0,name,OBJPROP_WIDTH,width);
+      ObjectSetInteger(0,name,OBJPROP_TIME,0,t1);
+      ObjectSetInteger(0,name,OBJPROP_TIME,1,t2);
+      ObjectSetDouble(0,name,OBJPROP_PRICE,0,price);
+      ObjectSetDouble(0,name,OBJPROP_PRICE,1,price);
       ObjectSetInteger(0,name,OBJPROP_RAY_LEFT,false);
       ObjectSetInteger(0,name,OBJPROP_RAY_RIGHT,false);
       ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
@@ -1061,22 +1092,28 @@ private:
                   const color clr,
                   const ENUM_ANCHOR_POINT anchor) const
      {
-      DeleteObject(name);
       if(!cfg.show_labels)
          return;
-      ResetLastError();
-      if(!ObjectCreate(0,name,OBJ_TEXT,0,time,price))
+      bool created=(ObjectFind(0,name)>=0);
+      if(!created)
         {
-         LogObjectCreateFailure(name,"OBJ_TEXT",GetLastError());
-         return;
+         ResetLastError();
+         if(!ObjectCreate(0,name,OBJ_TEXT,0,time,price))
+           {
+            LogObjectCreateFailure(name,"OBJ_TEXT",GetLastError());
+            return;
+           }
         }
       if(!VerifyObjectCreated(name,"OBJ_TEXT"))
          return;
+      MarkCRTRenderedObject(name);
       ObjectSetString(0,name,OBJPROP_TEXT,caption);
       ObjectSetString(0,name,OBJPROP_FONT,"Consolas");
       ObjectSetInteger(0,name,OBJPROP_FONTSIZE,8);
       ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
       ObjectSetInteger(0,name,OBJPROP_ANCHOR,anchor);
+      ObjectSetInteger(0,name,OBJPROP_TIME,time);
+      ObjectSetDouble(0,name,OBJPROP_PRICE,price);
       ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
       ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
      }
@@ -1084,11 +1121,30 @@ private:
 public:
    void Clear(const SCRTConfig &cfg) const
      {
-      ObjectsDeleteAll(0,cfg.prefix);
+      int object_count=ObjectsTotal(0,-1,-1);
+      for(int i=0;i<object_count;i++)
+        {
+         string name=ObjectName(0,i,-1,-1);
+         if(StringFind(name,cfg.prefix)==0)
+            MarkCRTRenderedObject(name);
+        }
+      int count=ArraySize(g_crtRenderedObjectNames);
+      if(ArrayResize(g_crtRenderedObjectActive,count)!=count)
+         return;
+      for(int i=0;i<count;i++)
+         g_crtRenderedObjectActive[i]=false;
      }
 
    void Redraw() const
      {
+      int count=ArraySize(g_crtRenderedObjectNames);
+      for(int i=0;i<count;i++)
+        {
+         if(!g_crtRenderedObjectActive[i])
+            ObjectDelete(0,g_crtRenderedObjectNames[i]);
+        }
+      ArrayResize(g_crtRenderedObjectNames,0);
+      ArrayResize(g_crtRenderedObjectActive,0);
       ChartRedraw(0);
      }
 
